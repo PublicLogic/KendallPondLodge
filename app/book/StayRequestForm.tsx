@@ -2,13 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { EXTRA_GUEST_NIGHTLY_CENTS, INCLUDED_GUESTS, extraGuestNightly } from '@/lib/direct-pricing.mjs';
+import { DECEMBER_RATE, EXTRA_GUEST_NIGHTLY_CENTS, INCLUDED_GUESTS, extraGuestTotal, rateNights } from '@/lib/kpl-nightly-rates';
 import { clearGuestRequestKey, createGuestRequestKeyManager } from '@/lib/guest-request-key.mjs';
 
-import type { StayOffer, StaySelection } from '@/lib/kpl-booking-core.mjs';
+import type { SelectedStayOffer, StaySelection } from '@/lib/kpl-booking-core.mjs';
 import { STAY_RULES } from '@/lib/stay-rules.mjs';
 
-type PriceResult = {offer: StayOffer} | {message: string};
+type PriceResult = {offer: SelectedStayOffer} | {message: string};
 type ServerAction = (formData: FormData) => Promise<{ received: true; instant_path?: string }>;
 
 type Props = {
@@ -313,6 +313,9 @@ export function StayRequestForm({
     checkIn && checkOut
       ? nightsBetween(checkIn, checkOut)
       : 0;
+  const pricedNights = checkIn && nights > 0 ? rateNights(checkIn, nights) : null;
+  const decemberNights = pricedNights?.december ?? 0;
+  const extraCents = pricedNights && guests !== null ? extraGuestTotal(guests, pricedNights) : null;
 
   function rangeIsClear(start: string, end: string) {
     const total = nightsBetween(start, end);
@@ -544,9 +547,15 @@ export function StayRequestForm({
         </label>
 
         <div className="booking-fine stay-guest-pricing" id="guest-pricing">
-          The rate includes {INCLUDED_GUESTS} guests. Each additional guest is {dollars.format(EXTRA_GUEST_NIGHTLY_CENTS / 100)} per night.
-          <output aria-live="polite">{availabilityReady && nights > 0 && guests !== null &&
-            `Additional guests for this stay: ${dollars.format(extraGuestNightly(guests) * nights / 100)} before tax, included in the stay price.`}</output>
+          {decemberNights > 0 && <>
+            {dollars.format(DECEMBER_RATE.nightlyCents / 100)} per night includes up to {DECEMBER_RATE.includedGuests} guests
+            {' '}on {decemberNights === nights ? 'your selected nights.' : `${decemberNights} of your nights. Other nights include up to ${INCLUDED_GUESTS} guests.`}
+          </>}
+          {pricedNights && !decemberNights && <>The nightly rate includes up to {INCLUDED_GUESTS} guests.</>}
+          {!pricedNights && <>Choose your dates to see the nightly rate and how many guests it includes.</>}
+          {' '}Each additional guest is {dollars.format(EXTRA_GUEST_NIGHTLY_CENTS / 100)} per night.
+          <output aria-live="polite">{availabilityReady && extraCents !== null &&
+            `Additional guests for this stay: ${dollars.format(extraCents / 100)} before tax.`}</output>
         </div>
       </div>
 
@@ -558,7 +567,8 @@ export function StayRequestForm({
         {offer && <section aria-label="Your stay price">
           <h3>Your price for {nights} {nights === 1 ? 'night' : 'nights'}</h3>
           <dl className="booking-totals">
-            <div><dt>Stay for {guests} {guests === 1 ? 'guest' : 'guests'} · cleaning included</dt><dd>{dollars.format(offer.stay_cents / 100)}</dd></div>
+            <div><dt>Lodging · cleaning included</dt><dd>{dollars.format((offer.stay_cents - offer.extra_guest_cents) / 100)}</dd></div>
+            {offer.extra_guest_cents > 0 && <div><dt>Additional guests</dt><dd>{dollars.format(offer.extra_guest_cents / 100)}</dd></div>}
             {(pets ?? 0) > 0 && <div><dt>Pets</dt><dd>{dollars.format(offer.pet_cents / 100)}</dd></div>}
             {offer.other_cents > 0 && <div><dt>{offer.other_label}</dt><dd>{dollars.format(offer.other_cents / 100)}</dd></div>}
             <div><dt>Taxes</dt><dd>{dollars.format(offer.tax_cents / 100)}</dd></div>

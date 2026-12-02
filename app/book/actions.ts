@@ -18,14 +18,14 @@ import {
 } from '@/lib/airbnb-ical.mjs';
 
 import { nightsBetween, stayNights, propertyToday } from '@/lib/booking.mjs';
-import { instantBookingAvailable, priceStay } from '@/lib/direct-pricing.mjs';
+import { extraGuestTotal, instantBookingAvailable, priceStay, rateNights } from '@/lib/direct-pricing.mjs';
 import { guestPriceBreakdown } from '@/lib/guest-price-breakdown.mjs';
 import { UUID } from '@/lib/pj-booking-client.mjs';
 
 import { stripeRequest } from '@/lib/booking-stripe';
 
 import {
-  validateGuestRequest, offerForGuest, type StaySelection, type StayOffer,
+  validateGuestRequest, offerForGuest, type StaySelection, type SelectedStayOffer,
   beginGuestCheckout,
 } from '@/lib/kpl-booking-core.mjs';
 
@@ -108,7 +108,7 @@ async function checkAvailability(client: ReturnType<typeof bookingClient>, stay:
   }
 }
 
-export async function getStayPrice(stay: StaySelection): Promise<{offer: StayOffer} | {message: string}> {
+export async function getStayPrice(stay: StaySelection): Promise<{offer: SelectedStayOffer} | {message: string}> {
   try {
     if (!directBookingEnabled() || !paymentConfigured()) return {message: 'Direct checkout is temporarily unavailable.'};
     const nights = stayNights(stay.check_in, stay.check_out);
@@ -123,7 +123,8 @@ export async function getStayPrice(stay: StaySelection): Promise<{offer: StayOff
     }
     const price = priceStay(stay, settings);
     await checkAvailability(client, stay);
-    return {offer: offerForGuest({...stay, ...price})};
+    return {offer: {...offerForGuest({...stay, ...price}),
+      extra_guest_cents: extraGuestTotal(stay.guests, rateNights(stay.check_in, nights))}};
   } catch (error) {
     if (error instanceof BookingServiceError && error.status === 409) {
       return {message: 'Those dates are no longer available. Please choose another stay.'};

@@ -11,6 +11,7 @@ export type StayOffer = {
  stay_cents: number; pet_cents: number; tax_cents: number; other_cents: number; other_label: string|null;
  total_cents: number; deposit_cents: number; cancellation_terms: string; balance_terms: string; version: string;
 };
+export type SelectedStayOffer = StayOffer & { extra_guest_cents: number };
 export function offerForGuest(quote: StaySelection & Pick<Booking,
  'nightly_cents'|'cleaning_cents'|'pet_cents'|'tax_cents'|'other_cents'|'other_label'|'total_cents'|'deposit_cents'|'balance_terms'|'cancellation_terms'
 >): StayOffer;

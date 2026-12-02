@@ -169,11 +169,10 @@ const rates = { ...active, base_nightly_cents: 12510, weekend_nightly_cents: 205
   min_nights: 2, booking_window_days: 730, hold_minutes: 120, cancellation_terms: 'Cancellation terms.', balance_terms: 'Balance on arrival.' };
 
 function pricedFixture(t) {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-02T16:00:00Z') });
   const f = fixture(t);
   f.client.instantSettings.mock.mockImplementation(async () => rates);
-  const start = new Date(Date.now() + 14 * 86400000);
-  while (start.getUTCDay() !== 3) start.setUTCDate(start.getUTCDate() + 1);
-  const stay = { check_in: start.toISOString().slice(0, 10), check_out: new Date(+start + 2 * 86400000).toISOString().slice(0, 10), guests: 4, pets: 1 };
+  const stay = { check_in: '2026-12-16', check_out: '2026-12-18', guests: 4, pets: 1 };
   for (const [k,v] of Object.entries(stay)) f.form.set(k,String(v));
   return { ...f, stay };
 }
@@ -182,7 +181,7 @@ test('a visitor can price four guests and a pet before providing contact details
   const { price, stay, client, pending } = pricedFixture(t);
   assert.equal(typeof price, 'function', 'the page needs a read-only price lookup');
   const { offer } = await price(stay);
-  assert.deepEqual([offer.stay_cents, offer.pet_cents, offer.tax_cents, offer.total_cents, offer.deposit_cents], [76500, 5000, 9536, 91036, 22759]);
+  assert.deepEqual([offer.stay_cents, offer.pet_cents, offer.tax_cents, offer.total_cents, offer.deposit_cents], [33800, 5000, 4540, 43340, 10835]);
   assert.equal(client.createRequest.mock.callCount(), 0);
   assert.equal(client.autoPrice.mock.callCount(), 0);
   assert.equal(pending.length, 0);

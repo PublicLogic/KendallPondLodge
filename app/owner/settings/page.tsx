@@ -6,6 +6,7 @@ import {
   paymentConfigured,
 } from '@/lib/booking-db';
 import { requireKplOwner } from '@/lib/require-kpl-owner';
+import { propertyToday } from '@/lib/kpl-booking-core.mjs';
 import { airbnbCalendarConfigured } from '@/lib/airbnb-ical.mjs';
 import { CalendarSyncControl } from './CalendarSyncControl';
 import { DirectRateCheck } from './DirectRateCheck';
@@ -354,7 +355,7 @@ export default async function BookingSettings({
           </form>
         )}
         {instantSettings?.configured && (
-          <DirectRateCheck pricing={{
+          <DirectRateCheck today={propertyToday()} pricing={{
             base_nightly_cents: instantSettings.base_nightly_cents ?? 0,
             weekend_nightly_cents: instantSettings.weekend_nightly_cents ?? 0,
             cleaning_cents: instantSettings.cleaning_cents ?? 0,

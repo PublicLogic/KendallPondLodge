@@ -15,7 +15,7 @@ const settings = {
 };
 const now = new Date('2026-11-01T12:00:00Z');
 function harness(guests, overrides = {}, policy = {}) {
-  const booking = { id, quote_token: token, status: 'requested', check_in: '2026-12-15', check_out: '2026-12-17', guests, pets: 0, ...overrides };
+  const booking = { id, quote_token: token, status: 'requested', check_in: '2026-11-17', check_out: '2026-11-19', guests, pets: 0, ...overrides };
   const writes = [];
   const client = new PjBookingClient({baseUrl: 'https://pj.example/api/stayos/booking', key: 'x'.repeat(32), fetchImpl: async (url, init) => {
     const path = new URL(url).pathname;
@@ -47,7 +47,7 @@ for (const [guests, nightly, tax, total, deposit] of [
   });
 }
 test('extra guests apply to all nights, weekend adjustment and pets are counted once', async () => {
-  const {client,writes} = harness(4,{check_in:'2026-12-03',check_out:'2026-12-06',pets:2});
+  const {client,writes} = harness(4,{check_in:'2026-11-12',check_out:'2026-11-15',pets:2});
   await client.autoPrice(id,now);
   assert.equal(writes[0].other_cents,16018);
   assert.equal(writes[0].pet_cents,5000);
@@ -73,7 +73,7 @@ for (const hold_minutes of [59, 10_081, 60.5, null, '480']) {
 }
 for (const [label,booking,policy] of [
   ['disabled',{}, {enabled:false}], ['unguarded',{}, {airbnb_channel_guarded:false}],
-  ['short stay',{check_out:'2026-12-16'},{}], ['outside window',{check_in:'2027-02-01',check_out:'2027-02-03'},{}],
+  ['short stay',{check_out:'2026-11-18'},{}], ['outside window',{check_in:'2027-02-01',check_out:'2027-02-03'},{}],
   ['invalid count',{guests:9},{}], ['already quoted',{status:'quoted'},{}],
 ]) test(`${label} cannot issue an automatic quote`, async () => {
   const {client,writes} = harness(4,booking,policy);
@@ -87,8 +87,37 @@ test('checkout sends the guest-priced deposit to Stripe, not the two-person depo
   await client.autoPrice(id, now);
   let amount;
   await beginGuestCheckout({token,accepted:true,origin:'https://kendallpondlodge.com',
-    pj: {beginCheckout:async()=>({id,...writes[0],guest_email:'test@example.com',check_in:'2026-12-15',check_out:'2026-12-17',checkout_started_at:new Date().toISOString()}),attachCheckout:async()=>({ok:true})},
+    pj: {beginCheckout:async()=>({id,...writes[0],guest_email:'test@example.com',check_in:'2026-11-17',check_out:'2026-11-19',checkout_started_at:new Date().toISOString()}),attachCheckout:async()=>({ok:true})},
     stripe: async (_path,form)=>{amount=form.get('line_items[0][price_data][unit_amount]');return {id:'cs_test_guestpricing12345',url:'https://checkout.stripe.com/c/pay/test'};},
   });
   assert.equal(amount,'21363');
 });
+
+for (const guests of [1, 2, 3, 4, 5, 8]) {
+  test(`Dec 16–18 with one pet includes four guests at $169 per night for a party of ${guests}`, async () => {
+    const {client, writes} = harness(guests, {check_in: '2026-12-16', check_out: '2026-12-18', pets: 1});
+    await client.autoPrice(id, now);
+    const lodging = 2 * (16900 + Math.max(0, guests - 4) * 12870);
+    const tax = Math.round((lodging + 5000) * 0.117);
+    const total = lodging + 5000 + tax;
+    assert.deepEqual([writes[0].nightly_cents * 2, writes[0].other_cents, writes[0].tax_cents,
+      writes[0].total_cents, writes[0].deposit_cents], [lodging, 0, tax, total, Math.ceil(total / 4)]);
+  });
+}
+
+for (const [label, checkIn, checkOut, lodging] of [
+  ['the first December night', '2026-11-30', '2026-12-02', 38250 + 16900],
+  ['Thursday into the weekend', '2026-12-17', '2026-12-20', 16900 + 2 * 46259],
+  ['Friday and Saturday', '2026-12-18', '2026-12-20', 2 * 46259],
+  ['holiday week', '2026-12-20', '2026-12-22', 2 * 38250],
+  ['Sunday and Monday', '2026-12-13', '2026-12-15', 2 * 16900],
+  ['the following December', '2027-12-15', '2027-12-17', 2 * 38250],
+]) {
+  test(`four-person quote prices each occupied night across ${label}`, async () => {
+    const {client, writes} = harness(4, {check_in: checkIn, check_out: checkOut}, {booking_window_days: 730});
+    await client.autoPrice(id, now);
+    const nights = (Date.parse(checkOut) - Date.parse(checkIn)) / 86400000;
+    assert.equal(nights * writes[0].nightly_cents + writes[0].other_cents, lodging);
+    assert.equal(writes[0].total_cents, lodging + Math.round(lodging * 0.117));
+  });
+}
