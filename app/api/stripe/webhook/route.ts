@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     // Lazily instantiate: malformed or unrelated events cannot reach the booking store.
     pj: {
       confirmPayment: (id: string, session: string, amount: number) => bookingClient().confirmPayment(id, session, amount),
-      release: (id: string) => bookingClient().release(id),
+      expireCheckout: (id: string, session: string) => bookingClient().expireCheckout(id, session),
     },
   });
   if (result.outcome && !['confirmed', 'released', 'already_settled'].includes(result.outcome)) {

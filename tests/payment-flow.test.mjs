@@ -17,9 +17,9 @@ test('expired Stripe Checkout releases the PJ inventory lock', async () => {
     const r = await handlePaymentWebhook({
         ...signed(e),
         pj: {
-            release: async bookingId => {
+            expireCheckout: async (bookingId, sessionId) => {
                 released++;
-                assert.equal(bookingId, id);
+                assert.deepEqual([bookingId, sessionId], [id, sid]);
                 return { ok: true };
             },
             confirmPayment: async () => assert.fail('expired session must not confirm payment'),

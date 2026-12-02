@@ -767,9 +767,9 @@ export default async function OwnerBookings({
 
                   {instantEnabled && request.status === "quoted" && (
                     <div className="owner-next-step owner-next-step-ready owner-instant-hold">
-                      <span>Held</span>
-                      <strong>Guest is reviewing the governed price.</strong>
-                      <p>The direct calendar feed includes this hold. No owner quote or email-send step is required.</p>
+                      <span>Awaiting payment</span>
+                      <strong>The guest can review their price.</strong>
+                      <p>Airbnb receives the stayed nights after the deposit is paid and the booking is confirmed.</p>
                       <a className="owner-quote-open" href={quotePath}>Open booking summary ↗</a>
                     </div>
                   )}

@@ -25,6 +25,6 @@ export function handlePaymentWebhook(options: {
  body: string; signature: string|null; env: Record<string,string|undefined>;
  pj: {
   confirmPayment(id: string, session: string, amount: number): Promise<{ok: boolean; refund_required?: boolean; rejected?: string}>;
-  release(id: string): Promise<{ok: boolean}>;
+  expireCheckout(id: string, session: string): Promise<{ok: boolean}>;
  };
 }): Promise<{status: number; body: Record<string,unknown>; outcome?: string}>;
