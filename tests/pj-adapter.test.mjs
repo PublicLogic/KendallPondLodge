@@ -42,3 +42,13 @@ test('a guest question goes to the property inquiry endpoint with a stable refer
   await client.createInquiry(input);
   assert.deepEqual(calls, [['/api/stayos/inquiries', 'POST', input]]);
 });
+
+test('the paid calendar is a read-only property-scoped route with a local date', async () => {
+    const { client, calls } = harness([]);
+    assert.deepEqual(await client.paidCalendar('2026-12-16'), []);
+    assert.equal(calls[0].url, 'https://pj.example/api/stayos/booking/paid-calendar?from=2026-12-16');
+    assert.equal(calls[0].options.method, 'GET');
+    await assert.rejects(client.request('/paid-calendar?from=2026-12-16', { method: 'POST' }));
+    await assert.rejects(client.paidCalendar('invalid'));
+    assert.equal(calls.length, 1);
+});
