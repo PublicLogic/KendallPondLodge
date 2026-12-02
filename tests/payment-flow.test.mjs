@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { handlePaymentWebhook, beginGuestCheckout, publicBookingState } from '../lib/kpl-booking-core.mjs';
+import { BookingServiceError } from '../lib/pj-booking-client.mjs';
 const id = '10000000-0000-4000-8000-000000000001', token = '20000000-0000-4000-8000-000000000002', sid = 'cs_test_1234567890';
 const env = { STRIPE_WEBHOOK_SECRET: 'whsec_local_test_only', STRIPE_SECRET_KEY: 'sk_test_not_a_credential' };
 const event = () => ({ id: 'evt_test_1', livemode: false, type: 'checkout.session.completed', data: { object: { object: 'checkout.session', id: sid, metadata: { kpl_booking_id: id }, payment_status: 'paid', currency: 'usd', amount_total: 12345 } } });
@@ -139,4 +140,39 @@ test('the quote deadline closes only unpaid quotes, not an unresolved payment', 
         assert.equal(publicBookingState(pending, 'return'), 'checking');
         assert.equal(publicBookingState(pending, 'cancel'), delta > 0 ? 'quote' : 'checking');
     }
+});
+
+test('a new deposit explicitly addresses the Stripe receipt to the saved guest', async () => {
+  let request;
+  await beginGuestCheckout({ token, accepted: true, origin: 'https://lodge.example',
+    pj: { beginCheckout: async () => quote(), attachCheckout: async () => ({ ok: true }) },
+    stripe: async (_path, form) => { request = form; return { id: sid, url: 'https://checkout.stripe.com/c/pay/test' }; },
+  });
+  assert.equal(request.get('payment_intent_data[receipt_email]'), 'guest@example.test');
+});
+
+test('an unpaid checkout interrupted before a session was attached can safely resume', () => {
+  const q = { ...quote(), stripe_session_id: null, quote_expires: '2099-01-01T00:00:00Z' };
+  assert.equal(publicBookingState(q, 'payment_unavailable'), 'quote');
+  assert.equal(publicBookingState(q, 'price_changed'), 'quote');
+  assert.equal(publicBookingState({ ...q, stripe_session_id: sid }, 'payment_unavailable'), 'checking');
+  assert.equal(publicBookingState(q, 'return'), 'checking');
+});
+
+test('an already-created deposit from the prior release uses the same Stripe key on recovery', async () => {
+  const attempts = [];
+  const result = await beginGuestCheckout({ token, accepted: true, origin: 'https://lodge.example',
+    pj: { beginCheckout: async () => quote(), attachCheckout: async () => ({ ok: true }) },
+    stripe: async (_path, form, key) => {
+      attempts.push({ form: Object.fromEntries(form), key });
+      if (attempts.length === 1) throw new BookingServiceError(409, 'idempotency_parameter_mismatch');
+      return { id: sid, url: 'https://checkout.stripe.com/c/pay/original' };
+    },
+  });
+  assert.equal(result.url, 'https://checkout.stripe.com/c/pay/original');
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0].key, attempts[1].key);
+  const original = { ...attempts[0].form };
+  delete original['payment_intent_data[receipt_email]'];
+  assert.deepEqual(attempts[1].form, original);
 });

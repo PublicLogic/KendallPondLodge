@@ -25,7 +25,7 @@ async function main() {
       assert.equal(await guests.getAttribute('aria-describedby'), 'guest-pricing');
       assert.match(await hint.innerText(), /\$128\.70 per night/);
       assert.equal(await amount.innerText(), '');
-      assert.ok(await hint.evaluate(el => Boolean(el.compareDocumentPosition(document.querySelector('input[name="guest_name"]')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+      assert.equal(await page.locator('input[name="guest_name"]').count(), 0, 'browsing does not require contact details');
 
       await page.getByRole('button', { name: arrival, exact: true }).click();
       await page.getByRole('button', { name: checkout, exact: true }).click();
