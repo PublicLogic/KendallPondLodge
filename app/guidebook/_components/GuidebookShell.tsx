@@ -1,56 +1,42 @@
-import type { ReactNode } from "react";
+'use client';
 
-import { lockGuidebook } from "@/app/guidebook/access/actions";
-import { Icon } from "@/app/_components/Icons";
+import Image from 'next/image';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { lockGuidebook } from '@/app/guidebook/access/actions';
+import { GuestMusic } from './GuestMusic';
 
-import { GuidebookNav } from "./GuidebookNav";
-import { GuidebookTopbar } from "./GuidebookTopbar";
+const titles: Record<string, string> = { audio: 'Your music', house: 'House controls', arrival: 'Arrival', waterfront: 'The pond', outside: 'Hot tub & outside', checkout: 'Checkout', help: 'Find something' };
 
-export function GuidebookShell({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  return (
-    <>
-      <a
-        className="skip-link"
-        href="#main-content"
-      >
-        Skip to Guidebook
-      </a>
+export function GuidebookShell({ children, dashboard }: { children: ReactNode; dashboard: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const back = useRef<HTMLAnchorElement>(null);
+  const open = pathname !== '/guidebook';
+  const music = pathname === '/guidebook/audio';
+  const title = titles[pathname.split('/')[2]] ?? 'Your guide';
 
-      <main
-        id="main-content"
-        className="guide-dashboard guide-shell-app"
-      >
-        <div className="guide-dashboard-shell guide-shell-frame">
-          <GuidebookTopbar />
+  useEffect(() => {
+    const panel = dialog.current;
+    if (open && panel && !panel.open) { panel.showModal(); back.current?.focus(); }
+    if (!open && panel?.open) panel.close();
+  }, [open]);
 
-          <div className="guide-shell-body">
-            <GuidebookNav />
-
-            <section className="guide-shell-content">
-              <div className="guide-shell-content-inner">
-                <div className="guide-shell-content-actions">
-                  <form action={lockGuidebook}>
-                    <button
-                      className="guide-dashboard-close-button"
-                      type="submit"
-                      aria-label="Close Guidebook session"
-                    >
-                      <Icon name="shield" size={16} />
-                      <span>Close</span>
-                    </button>
-                  </form>
-                </div>
-
-                {children}
-              </div>
-            </section>
-          </div>
-        </div>
-      </main>
-    </>
-  );
+  return <div className="gb-app gb-dashboard-app">
+    <a className="skip-link" href="#main-content">Skip to controls</a>
+    <header className="gb-mast"><div className="gb-dashboard-mast">
+      <Link href="/guidebook" className="gb-brand"><Image src="/images/kpl/lodge-seal.png" width={40} height={40} alt="" /><span>The Lodge<small>AT KENDALL POND</small></span></Link>
+      <div className="gb-mast-actions"><Link href="/guidebook/help">Need a hand?</Link><form action={lockGuidebook}><button type="submit" className="gb-signout">Close guidebook</button></form></div>
+    </div></header>
+    <main id="main-content" className="gb-dashboard-main">{dashboard}</main>
+    <dialog ref={dialog} className="gb-control-dialog" aria-labelledby="guest-panel-title" onCancel={event => { event.preventDefault(); router.push('/guidebook', { scroll: false }); }}>
+      <header className="gb-panel-heading"><div><p className="gb-eyebrow">Your stay controls</p><h2 id="guest-panel-title">{title}</h2></div><Link ref={back} className="gb-panel-back" href="/guidebook" scroll={false}>Back to dashboard <span aria-hidden="true">×</span></Link></header>
+      <div className="gb-panel-content">
+        <div hidden={!music}><GuestMusic /></div>
+        {!music && children}
+      </div>
+    </dialog>
+  </div>;
 }

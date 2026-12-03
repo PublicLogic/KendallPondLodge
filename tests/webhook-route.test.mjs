@@ -18,7 +18,7 @@ test('signed expired Checkout reaches the booking release through the deployed r
   let released;
   const POST = new Function('NextResponse', 'bookingClient', 'handlePaymentWebhook', `${compiled}\nreturn POST;`)(
     { json: (body, init) => Response.json(body, init) },
-    () => ({ release: async bookingId => { released = bookingId; return { ok: true }; } }),
+    () => ({ expireCheckout: async (...args) => { released = args; return { ok: true }; } }),
     handlePaymentWebhook,
   );
   try {
@@ -32,7 +32,7 @@ test('signed expired Checkout reaches the booking release through the deployed r
     }));
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { received: true });
-    assert.equal(released, id);
+    assert.deepEqual(released, [id, 'cs_test_1234567890']);
   } finally {
     for (const [key, value] of Object.entries({ STRIPE_WEBHOOK_SECRET: previous.secret, STRIPE_SECRET_KEY: previous.key })) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;

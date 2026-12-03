@@ -17,13 +17,15 @@ import {
   fetchAirbnbIcs,
 } from '@/lib/airbnb-ical.mjs';
 
-import { nightsBetween, stayNights } from '@/lib/booking.mjs';
+import { nightsBetween, stayNights, propertyToday } from '@/lib/booking.mjs';
+import { extraGuestTotal, instantBookingAvailable, priceStay, rateNights } from '@/lib/direct-pricing.mjs';
 import { guestPriceBreakdown } from '@/lib/guest-price-breakdown.mjs';
+import { UUID } from '@/lib/pj-booking-client.mjs';
 
 import { stripeRequest } from '@/lib/booking-stripe';
 
 import {
-  validateGuestRequest,
+  validateGuestRequest, offerForGuest, type StaySelection, type SelectedStayOffer,
   beginGuestCheckout,
 } from '@/lib/kpl-booking-core.mjs';
 
@@ -31,6 +33,27 @@ const BLOCKING_DIRECT_STATUSES = new Set([
   'checkout',
   'confirmed',
 ]);
+
+const REQUEST_ERRORS_WITH_GUEST_GUIDANCE = new Set([
+  'calendar_conflict',
+  'overlaps_reservation',
+  'overlapping_active_stay',
+  'invalid_request',
+  'idempotency_conflict',
+  'rate_limited',
+]);
+
+function responseUuid(value: unknown): string {
+  if (typeof value !== 'string' || !UUID.test(value)) {
+    throw new BookingServiceError(503, 'invalid_response');
+  }
+  return value;
+}
+
+function logQuoteEmailFailure(error: unknown) {
+  const code = error instanceof BookingServiceError ? error.code : 'message_unavailable';
+  console.error('Booking link email deferred:', code);
+}
 
 function directStayOverlap(
   wanted: string[],
@@ -69,6 +92,47 @@ function directStayOverlap(
   return false;
 }
 
+async function checkAvailability(client: ReturnType<typeof bookingClient>, stay: StaySelection) {
+  const wantedNights = nightsBetween(stay.check_in, stay.check_out);
+  const [ics, existing] = await Promise.all([
+    fetchAirbnbIcs({
+      fresh: true,
+    }),
+    client.list(100) as Promise<Booking[]>,
+  ]);
+  if (airbnbStayStatus(ics, wantedNights) !== 'free') {
+    throw new BookingServiceError(409, 'calendar_conflict');
+  }
+  if (directStayOverlap(wantedNights, existing)) {
+    throw new BookingServiceError(409, 'overlapping_active_stay');
+  }
+}
+
+export async function getStayPrice(stay: StaySelection): Promise<{offer: SelectedStayOffer} | {message: string}> {
+  try {
+    if (!directBookingEnabled() || !paymentConfigured()) return {message: 'Direct checkout is temporarily unavailable.'};
+    const nights = stayNights(stay.check_in, stay.check_out);
+    if (stay.check_in <= propertyToday() || !Number.isInteger(stay.guests) || stay.guests < 1 || stay.guests > 8
+        || !Number.isInteger(stay.pets) || stay.pets < 0 || stay.pets > 2) {
+      return {message: 'Choose future dates, up to eight guests and up to two pets.'};
+    }
+    const client = bookingClient();
+    const settings = await client.instantSettings();
+    if (instantBookingAvailable(settings) && nights < settings.min_nights) {
+      return {message: `Choose at least ${settings.min_nights} nights for this stay.`};
+    }
+    const price = priceStay(stay, settings);
+    await checkAvailability(client, stay);
+    return {offer: {...offerForGuest({...stay, ...price}),
+      extra_guest_cents: extraGuestTotal(stay.guests, rateNights(stay.check_in, nights))}};
+  } catch (error) {
+    if (error instanceof BookingServiceError && error.status === 409) {
+      return {message: 'Those dates are no longer available. Please choose another stay.'};
+    }
+    return {message: 'We couldn’t verify a price for this stay. Try different dates or ask Nate and Allie.'};
+  }
+}
+
 /**
  * Guests submit directly to KPL.
  * No owner cookie, Google login or PJ session.
@@ -86,74 +150,51 @@ export async function requestStay(form: FormData) {
       Object.fromEntries(form.entries()),
     );
 
-    const wantedNights = nightsBetween(
-      input.check_in,
-      input.check_out,
-    );
-
-    const ics = await fetchAirbnbIcs({
-      fresh: true,
-    });
-
-    if (
-      airbnbStayStatus(ics, wantedNights) !==
-      'free'
-    ) {
-      throw new BookingServiceError(
-        409,
-        'calendar_conflict',
-      );
-    }
-
     const client = bookingClient();
-
-    const existing =
-      (await client.list(100)) as Booking[];
-
-    if (
-      directStayOverlap(
-        wantedNights,
-        existing,
-      )
-    ) {
-      throw new BookingServiceError(
-        409,
-        'overlapping_active_stay',
-      );
+    const reserve = form.get('intent') === 'reserve';
+    const reviewed = String(form.get('price_version') ?? '');
+    if (reserve && (!paymentConfigured() || form.get('accepted') !== 'yes' || !/^[a-f0-9]{64}$/.test(reviewed) || !input.request_key)) {
+      throw new BookingServiceError(422, 'invalid_request');
+    }
+    // The keyed reserve route in PJ checks fresh availability before new intake
+    // and can resume an existing checkout even when it now holds those nights.
+    if (!reserve) await checkAvailability(client, input);
+    if (!instantBookingAvailable(await client.instantSettings())) {
+      throw new BookingServiceError(503, 'unavailable');
     }
 
     const created = await client.createRequest(input);
+    const id = responseUuid(created?.id);
+    const priced = created?.status && created.status !== 'requested' ? created : await client.autoPrice(id);
+    const token = responseUuid(priced?.quote_token);
 
-    try {
-      const instant = await client.instantSettings();
-      if (instant?.enabled === true) {
-        const priced = await client.autoPrice(created.id);
-        if (priced?.quote_token) {
-          // The browser moves to the price/payment page immediately. Email is
-          // a recovery copy of the same private payment link, never a gate.
-          after(async () => {
-            try {
-              await client.sendQuote(created.id);
-            } catch (emailError) {
-              const emailCode =
-                emailError instanceof BookingServiceError
-                  ? emailError.code
-                  : 'message_unavailable';
-              console.error('Booking link email deferred:', emailCode);
-            }
-          });
-
-          return {
-            received: true as const,
-            instant_path: `/book/quote/${priced.quote_token}`,
-          };
-        }
+    if (reserve) {
+      const reviewPath = `/book/quote/${token}`;
+      const saved = await client.findQuote(token) as Booking | null;
+      if (!saved || saved.id !== id) throw new BookingServiceError(503, 'invalid_response');
+      if (!['quoted', 'checkout'].includes(saved.status) || saved.paid_at) {
+        return {received: true as const, instant_path: reviewPath};
       }
-    } catch (error) {
-      if (!(error instanceof BookingServiceError && error.status === 404)) {
-        throw error;
+      if (offerForGuest(saved).version !== reviewed) {
+        return {received: true as const, instant_path: reviewPath + '?payment=price_changed'};
+      }
+      try {
+        const checkout = await beginGuestCheckout({token, accepted: true, pj: client, stripe: stripeRequest,
+          origin: process.env.KPL_BOOKING_ORIGIN ?? '', reviewedVersion: reviewed});
+        return {received: true as const, instant_path: checkout.url};
+      } catch (error) {
+        const code = error instanceof BookingServiceError ? error.code : 'payment_unavailable';
+        return {received: true as const, instant_path: reviewPath + '?payment=' + encodeURIComponent(code)};
       }
     }
+
+    // The email is a recovery copy of the private link returned to the guest.
+    try {
+      after(() => client.sendQuote(id).catch(logQuoteEmailFailure));
+    } catch (error) {
+      logQuoteEmailFailure(error);
+    }
+    return { received: true as const, instant_path: `/book/quote/${token}` };
   } catch (error) {
     const code =
       error instanceof BookingServiceError
@@ -163,14 +204,9 @@ export async function requestStay(form: FormData) {
     // Never guest fields, calendar URL, token, key or provider body.
     console.error('Booking request failed:', code);
 
-    redirect(
-      `/book?status=${encodeURIComponent(code)}`,
-    );
+    const status = REQUEST_ERRORS_WITH_GUEST_GUIDANCE.has(code) ? code : 'unavailable';
+    redirect(`/book?status=${encodeURIComponent(status)}`);
   }
-
-  // This acknowledgement is tied to the awaited submission. A stale receipt
-  // URL must never clear a newer, ambiguous request's browser retry identity.
-  return { received: true as const };
 }
 
 export async function payDeposit(form: FormData) {
@@ -200,6 +236,10 @@ export async function payDeposit(form: FormData) {
     if (!quote || !guestPriceBreakdown(quote, stayNights(quote.check_in, quote.check_out)).matches_total) {
       throw new BookingServiceError(503, 'invalid_response');
     }
+    const reviewedVersion = form.get('price_version');
+    if (reviewedVersion !== null && reviewedVersion !== offerForGuest(quote).version) {
+      throw new BookingServiceError(409, 'price_changed');
+    }
 
     const result = await beginGuestCheckout({
       token,
@@ -207,6 +247,7 @@ export async function payDeposit(form: FormData) {
         form.get('accepted') === 'yes',
       pj: bookingClient(),
       stripe: stripeRequest,
+      reviewedVersion: typeof reviewedVersion === 'string' ? reviewedVersion : undefined,
       origin:
         process.env.KPL_BOOKING_ORIGIN ?? '',
     });

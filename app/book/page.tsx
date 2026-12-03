@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {
   bookingClient,
   directBookingEnabled,
-  publicError,
+  publicError, paymentConfigured,
   type Booking,
 } from '@/lib/booking-db';
 
@@ -17,9 +17,9 @@ import {
   nightsBetween,
   propertyToday,
 } from '@/lib/booking.mjs';
+import { instantBookingAvailable } from '@/lib/direct-pricing.mjs';
 
-import { requestStay } from './actions';
-import { BookingSteps } from '@/app/_components/StayInformation';
+import { getStayPrice, requestStay } from './actions';
 import { StayRequestForm } from './StayRequestForm';
 import styles from './book.module.css';
 
@@ -47,22 +47,23 @@ export default async function BookPage({
 }) {
   const { status } = await searchParams;
 
-  const enabled = directBookingEnabled();
+  const enabled = directBookingEnabled() && paymentConfigured();
   let instant = false;
   if (enabled) {
     try {
-      instant = (await bookingClient().instantSettings())?.enabled === true;
+      instant = instantBookingAvailable(await bookingClient().instantSettings());
     } catch {
       instant = false;
     }
   }
-  const bookable = enabled && instant;
+  const unavailableAtSubmit = status === 'unavailable';
+  const bookable = enabled && instant && !unavailableAtSubmit;
   const today = propertyToday();
 
   const unavailable = new Set<string>();
-  let availabilityReady = enabled;
+  let availabilityReady = bookable;
 
-  if (enabled) {
+  if (bookable) {
     try {
       const ics = await fetchAirbnbIcs({ fresh: true });
 
@@ -107,48 +108,25 @@ export default async function BookPage({
       <section className={styles.frame} aria-labelledby="booking-title">
         <div className={styles.intro}>
           <p className={styles.eyebrow}>The Lodge at Kendall Pond · Direct booking</p>
-          <h1 id="booking-title">Book the Lodge.</h1>
+          <h1 id="booking-title">Book your stay</h1>
           <p className={styles.lede}>
             {readyToBook
-              ? "Choose your dates, see the full price, and review the terms before you pay."
-              : !enabled
-                ? "We're not taking direct bookings right now. Airbnb has the available nights and checkout."
-                : !instant
-                  ? "We're finishing our direct booking setup. For now, Airbnb has the current calendar and checkout."
-                  : "We can't verify the direct calendar right now. You can still check dates on Airbnb."}
+              ? "Choose your dates, guests and pets to see the full price and the deposit due today."
+              : "Airbnb has the Lodge’s calendar, prices and checkout."}
           </p>
 
-          <dl className={styles.facts} aria-label="The Lodge at a glance">
-            <div><dt>Overnight guests</dt><dd>Up to 8</dd></div>
-            <div><dt>Bedrooms</dt><dd>3 bedrooms</dd></div>
-            <div><dt>Bathrooms</dt><dd>2 full baths</dd></div>
-            <div><dt>Waterfront</dt><dd>Private shoreline</dd></div>
-          </dl>
-
-          <nav className={styles.related} aria-label="More about the Lodge">
-            <Link href="/lodge">Inside the house ↗</Link>
-            <Link href="/grounds">Dock &amp; waterfront ↗</Link>
-            <Link href="/photos">Photos ↗</Link>
-          </nav>
-
-          <p className={styles.hostNote}>
-            <strong>Hosted by Nate &amp; Allie.</strong>
-            We live nearby. If you have a question about the bedrooms, the waterfront, or your plans, we&apos;re happy to help.
-          </p>
+          <p className={styles.hostNote}>The Lodge at Kendall Pond<br />3 bedrooms · 2 baths · Up to 8 guests<br />Hosted by Nate &amp; Allie</p>
+          <div className={styles.related}><Link href="/ask">Ask Nate &amp; Allie a question</Link></div>
         </div>
 
         <section className={"booking-panel booking-panel-direct " + styles.panel} aria-labelledby="booking-form-heading">
           <div className={styles.panelHeading}>
             <p className={styles.panelEyebrow}>{readyToBook ? "Check availability" : "Reservations"}</p>
-            <h2 id="booking-form-heading">{readyToBook ? "Choose your nights." : "Booking options."}</h2>
-            <p>
-              {readyToBook
-                ? "Start with check-in and checkout, then tell us who's coming. Your full price and terms come next."
-                : "Direct booking isn't available here at the moment. You can still check current dates and pricing on Airbnb."}
-            </p>
+            <h2 id="booking-form-heading">{readyToBook ? "Dates and guests" : "Booking options"}</h2>
+            {readyToBook && <p>Select your arrival and departure dates.</p>}
           </div>
 
-          {status && status !== 'received' && (!enabled || !availabilityReady) && (
+          {status && status !== 'received' && !unavailableAtSubmit && !readyToBook && (
             <p className="booking-alert" role="alert">
               {publicError(status)}
             </p>
@@ -157,9 +135,9 @@ export default async function BookPage({
           {!bookable ? (
             <div className={styles.fallback}>
               <p className="booking-alert" role="status">
-                {enabled
-                  ? 'Direct reservations aren’t open here yet. You can book through Airbnb for now.'
-                  : 'Direct reservations are paused. You can book through Airbnb for now.'}
+                {unavailableAtSubmit
+                  ? 'We couldn’t confirm a direct price for this stay.'
+                  : 'Direct booking is unavailable right now.'}
               </p>
               <a className={styles.fallbackButton} href={airbnb} target="_blank" rel="noopener noreferrer">
                 Check dates on Airbnb <span aria-hidden="true">↗</span>
@@ -179,7 +157,7 @@ export default async function BookPage({
               action={requestStay}
               availabilityReady={availabilityReady}
               initialError={status ? publicError(status) : undefined}
-              instant={instant}
+              priceAction={getStayPrice}
               today={today}
               unavailableDates={[...unavailable].sort()}
             />
@@ -187,14 +165,6 @@ export default async function BookPage({
         </section>
       </section>
 
-      <section className={styles.foot} aria-label="Booking information">
-        <p>
-          {readyToBook
-            ? "Eligible stays are checked against the live calendar. Review your total and the terms before you pay securely through Stripe."
-            : "Direct booking is not available right now. The Airbnb listing has its own availability, prices, and checkout terms."}
-        </p>
-      </section>
-      {readyToBook && <BookingSteps instant />}
     </main>
   );
 }

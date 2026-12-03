@@ -7,6 +7,14 @@ export async function stripeRequest<T=Record<string,unknown>>(path:string,fields
  let response:Response;
  try{response=await fetch(`https://api.stripe.com/v1/${path}`,{method:fields?'POST':'GET',headers:{Authorization:`Bearer ${key}`,...(fields?{'Content-Type':'application/x-www-form-urlencoded'}:{}),...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},body:fields?.toString(),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)})}
  catch{throw new BookingServiceError(503,'payment_unavailable')}
- if(!response.ok)throw new BookingServiceError(503,'payment_unavailable');
+ if (!response.ok) {
+   if (response.status === 400 && idempotencyKey) {
+     const error = await response.json().catch(() => null);
+     if (error?.error?.type === 'idempotency_error') {
+       throw new BookingServiceError(409, 'idempotency_parameter_mismatch');
+     }
+   }
+   throw new BookingServiceError(503, 'payment_unavailable');
+ }
  return response.json() as Promise<T>;
 }

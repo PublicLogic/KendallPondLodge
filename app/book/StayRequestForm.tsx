@@ -1,11 +1,14 @@
 'use client';
 
-import Link from 'next/link';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { BookingBrand } from '@/app/_components/BookingBrand';
+import { DECEMBER_RATE, EXTRA_GUEST_NIGHTLY_CENTS, INCLUDED_GUESTS, extraGuestTotal, rateNights } from '@/lib/kpl-nightly-rates';
 import { clearGuestRequestKey, createGuestRequestKeyManager } from '@/lib/guest-request-key.mjs';
 
+import type { SelectedStayOffer, StaySelection } from '@/lib/kpl-booking-core.mjs';
+import { STAY_RULES } from '@/lib/stay-rules.mjs';
+
+type PriceResult = {offer: SelectedStayOffer} | {message: string};
 type ServerAction = (formData: FormData) => Promise<{ received: true; instant_path?: string }>;
 
 type Props = {
@@ -14,7 +17,7 @@ type Props = {
   today: string;
   availabilityReady: boolean;
   initialError?: string;
-  instant?: boolean;
+  priceAction: (stay: StaySelection) => Promise<PriceResult>;
 };
 
 type Month = {
@@ -23,45 +26,13 @@ type Month = {
 };
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
-export function StayRequestReceipt({ onNewRequest }: { onNewRequest?: () => void }) {
-  return (
-    <div>
-      <p className="booking-alert" role="status">
-        Request received. Sending a request does not reserve the dates or charge you.
-      </p>
-      <p>We’ll review your dates and send the full quote before you pay.</p>
-      <Link className="button button-secondary" href="/book" onClick={onNewRequest}>Request another stay</Link>
-    </div>
-  );
-}
-
-function RequestSubmit({ ready, nights, instant }: { ready: boolean; nights: number; instant: boolean }) {
+function ReserveButton({ deposit }: {deposit: number}) {
   const { pending } = useFormStatus();
-
-  return (
-    <div className="booking-submit-row stay-submit-row">
-      <button
-        className="button button-primary"
-        disabled={!ready || pending}
-        type="submit"
-      >
-        {pending
-          ? instant ? 'Checking price…' : 'Sending request…'
-          : instant ? 'See price & book' : 'Request these dates'}
-      </button>
-
-      <small role="status" aria-live="polite">
-        {pending
-          ? instant ? 'Checking availability and your exact price…' : 'Sending your dates. Please keep this page open.'
-          : nights > 0
-            ? instant
-              ? `${nights} night${nights === 1 ? '' : 's'} · Exact price and terms next.`
-              : `${nights} night${nights === 1 ? '' : 's'} · Full itemized quote before payment.`
-            : instant ? 'Choose your dates to see the exact price.' : 'Choose your dates first. No charge now.'}
-      </small>
-    </div>
-  );
+  return <button type="submit" className="button button-primary" disabled={pending}>
+    {pending ? 'Opening secure checkout…' : `Book this stay · Pay ${dollars.format(deposit / 100)}`}
+  </button>;
 }
 
 function parseIso(value: string) {
@@ -297,7 +268,7 @@ export function StayRequestForm({
   today,
   availabilityReady,
   initialError,
-  instant = false,
+  priceAction,
 }: Props) {
   const blocked = useMemo(
     () => new Set(unavailableDates),
@@ -306,8 +277,29 @@ export function StayRequestForm({
 
   const [checkIn, setCheckIn] = useState<string | null>(null);
   const [checkOut, setCheckOut] = useState<string | null>(null);
+  const [guests, setGuests] = useState<number | null>(INCLUDED_GUESTS);
   const [hover, setHover] = useState<string | null>(null);
-  const [received, setReceived] = useState(false);
+  const [pets, setPets] = useState<number | null>(0);
+  const [price, setPrice] = useState<{key: string; result: PriceResult} | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const selectionKey = JSON.stringify([checkIn, checkOut, guests, pets, attempt]);
+  const selected = !!checkIn && !!checkOut && guests !== null && pets !== null;
+  const result = selected && price?.key === selectionKey ? price.result : null;
+  const offer = result && 'offer' in result ? result.offer : null;
+
+  useEffect(() => {
+    if (!availabilityReady || !checkIn || !checkOut || guests === null || pets === null) return;
+    let current = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await priceAction({check_in: checkIn, check_out: checkOut, guests, pets});
+        if (current) setPrice({key: selectionKey, result});
+      } catch {
+        if (current) setPrice({key: selectionKey, result: {message: 'We couldn’t load your price. Please try again.'}});
+      }
+    }, 180);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [checkIn, checkOut, guests, pets, availabilityReady, priceAction, selectionKey]);
   const [viewMonth, setViewMonth] = useState<Month>(
     monthFromIso(today),
   );
@@ -321,6 +313,9 @@ export function StayRequestForm({
     checkIn && checkOut
       ? nightsBetween(checkIn, checkOut)
       : 0;
+  const pricedNights = checkIn && nights > 0 ? rateNights(checkIn, nights) : null;
+  const decemberNights = pricedNights?.december ?? 0;
+  const extraCents = pricedNights && guests !== null ? extraGuestTotal(guests, pricedNights) : null;
 
   function rangeIsClear(start: string, end: string) {
     const total = nightsBetween(start, end);
@@ -374,6 +369,7 @@ export function StayRequestForm({
   const requestKey = useRef<ReturnType<typeof createGuestRequestKeyManager> | null>(null);
 
   async function submitRequest(form: FormData) {
+    if (!offer) return;
     let storage: Storage | null = null;
     try {
       storage = window.sessionStorage;
@@ -391,17 +387,8 @@ export function StayRequestForm({
       requestKey.current = null;
       if (result.instant_path) {
         window.location.assign(result.instant_path);
-        return;
       }
-      setReceived(true);
     }
-  }
-
-  if (received) {
-    return <StayRequestReceipt onNewRequest={() => {
-      clearDates();
-      setReceived(false);
-    }} />;
   }
 
   return (
@@ -529,19 +516,18 @@ export function StayRequestForm({
             Unavailable
           </span>
         </div>
-        <div className="stay-calendar-credit" data-calendar-credit>
-          <BookingBrand />
-        </div>
       </div>
 
       <div className="booking-fields booking-guest-fields">
         <label>
           Guests
           <input
-            defaultValue="2"
+            aria-describedby="guest-pricing"
+            value={guests ?? ''}
             max="8"
             min="1"
             name="guests"
+            onChange={({ currentTarget }) => setGuests(currentTarget.value !== '' && currentTarget.validity.valid ? currentTarget.valueAsNumber : null)}
             required
             type="number"
           />
@@ -550,7 +536,8 @@ export function StayRequestForm({
         <label>
           Pets
           <input
-            defaultValue="0"
+            value={pets ?? ''}
+            onChange={({ currentTarget }) => setPets(currentTarget.value !== '' && currentTarget.validity.valid ? currentTarget.valueAsNumber : null)}
             max="2"
             min="0"
             name="pets"
@@ -559,66 +546,61 @@ export function StayRequestForm({
           />
         </label>
 
-        <label>
-          Name
-          <input
-            autoComplete="name"
-            maxLength={100}
-            name="guest_name"
-            required
-            type="text"
-          />
-        </label>
-
-        <label>
-          Email
-          <input
-            autoComplete="email"
-            maxLength={254}
-            name="guest_email"
-            required
-            type="email"
-          />
-        </label>
+        <div className="booking-fine stay-guest-pricing" id="guest-pricing">
+          {decemberNights > 0 && <>
+            {dollars.format(DECEMBER_RATE.nightlyCents / 100)} per night includes up to {DECEMBER_RATE.includedGuests} guests
+            {' '}on {decemberNights === nights ? 'your selected nights.' : `${decemberNights} of your nights. Other nights include up to ${INCLUDED_GUESTS} guests.`}
+          </>}
+          {pricedNights && !decemberNights && <>The nightly rate includes up to {INCLUDED_GUESTS} guests.</>}
+          {!pricedNights && <>Choose your dates to see the nightly rate and how many guests it includes.</>}
+          {' '}Each additional guest is {dollars.format(EXTRA_GUEST_NIGHTLY_CENTS / 100)} per night.
+          <output aria-live="polite">{availabilityReady && extraCents !== null &&
+            `Additional guests for this stay: ${dollars.format(extraCents / 100)} before tax.`}</output>
+        </div>
       </div>
 
-      <label className="booking-note-field">
-        Anything we should know? <span>(optional)</span>
-        <textarea
-          maxLength={1000}
-          name="note"
-          placeholder="Wedding, ski trip, sleeping setup, pet..."
-        />
-      </label>
-
-      <div className="booking-honeypot" aria-hidden="true">
-        <label>
-          Website
-          <input
-            autoComplete="off"
-            name="website"
-            tabIndex={-1}
-            type="text"
-          />
-        </label>
+      <div aria-live="polite" aria-atomic="true">
+        {selected && !result && <p role="status">Checking your price…</p>}
+        {result && 'message' in result && <p className="booking-alert">{result.message}{' '}
+          <button type="button" className="stay-date-clear" onClick={() => setAttempt(value => value + 1)}>Try again</button>
+        </p>}
+        {offer && <section aria-label="Your stay price">
+          <h3>Your price for {nights} {nights === 1 ? 'night' : 'nights'}</h3>
+          <dl className="booking-totals">
+            <div><dt>Lodging · cleaning included</dt><dd>{dollars.format((offer.stay_cents - offer.extra_guest_cents) / 100)}</dd></div>
+            {offer.extra_guest_cents > 0 && <div><dt>Additional guests</dt><dd>{dollars.format(offer.extra_guest_cents / 100)}</dd></div>}
+            {(pets ?? 0) > 0 && <div><dt>Pets</dt><dd>{dollars.format(offer.pet_cents / 100)}</dd></div>}
+            {offer.other_cents > 0 && <div><dt>{offer.other_label}</dt><dd>{dollars.format(offer.other_cents / 100)}</dd></div>}
+            <div><dt>Taxes</dt><dd>{dollars.format(offer.tax_cents / 100)}</dd></div>
+            <div className="booking-total"><dt>Stay total</dt><dd>{dollars.format(offer.total_cents / 100)}</dd></div>
+            <div><dt>Deposit due today</dt><dd>{dollars.format(offer.deposit_cents / 100)}</dd></div>
+            <div><dt>Remaining balance</dt><dd>{dollars.format((offer.total_cents - offer.deposit_cents) / 100)}</dd></div>
+          </dl>
+        </section>}
       </div>
 
-      <label className="booking-check booking-check-direct">
-        <input
-          name="consent"
-          required
-          type="checkbox"
-          value="yes"
-        />
-
-        <span>
-          {instant
-            ? 'The next step shows your exact price and booking terms. Nothing is charged until you continue to Stripe.'
-            : 'This is a request, not a reservation. Nate or Allie may contact me about the stay.'}
-        </span>
-      </label>
-
-      <RequestSubmit ready={availabilityReady && !!checkIn && !!checkOut} nights={nights} instant={instant} />
+      {offer && <>
+        <div className="booking-fields booking-guest-fields">
+          <label>Your name<input autoComplete="name" minLength={2} maxLength={100} name="guest_name" required /></label>
+          <label>Email for your receipt<input autoComplete="email" maxLength={254} name="guest_email" required type="email" /></label>
+        </div>
+        <details>
+          <summary>Booking terms and house rules</summary>
+          <p>{offer.cancellation_terms}</p><p>{offer.balance_terms}</p><p>{STAY_RULES}</p>
+        </details>
+        <p className="booking-fine">After payment, look for your deposit receipt and a separate booking confirmation from the Lodge.</p>
+        <input type="hidden" name="consent" value="yes" />
+        <input type="hidden" name="intent" value="reserve" />
+        <input type="hidden" name="price_version" value={offer.version} />
+        <label key={offer.version} className="booking-check booking-check-direct">
+          <input required type="checkbox" name="accepted" value="yes" />
+          <span>I agree to the price, booking terms and house rules.</span>
+        </label>
+        <div className="booking-honeypot" aria-hidden="true">
+          <label>Website<input type="text" name="website" autoComplete="off" tabIndex={-1} /></label>
+        </div>
+        <div className="booking-submit-row stay-submit-row"><ReserveButton deposit={offer.deposit_cents} /></div>
+      </>}
     </form>
   );
 }

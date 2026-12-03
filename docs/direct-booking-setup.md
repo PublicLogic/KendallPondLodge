@@ -63,7 +63,9 @@ Issue the quote while the entire stay is free. Enter exact whole-cent nightly/cl
 
 The current expiry cap is `min(now + 48 hours, check-in date at 00:00 UTC)`, with more than 65 minutes required to begin payment. Use the displayed expiry in operation; it is not an editable pricing default.
 
-After issue, manually block every stayed night on Airbnb. Wait for a fresh read to show the complete `owner-blocked` interval, then explicitly **Send quote**. Checkout rechecks the hold. Missing/unreadable calendars fail closed.
+In the legacy manual-quote workflow, manually block every stayed night on Airbnb. Wait for a fresh read to show the complete `owner-blocked` interval, then explicitly **Send quote**. Checkout rechecks the hold. Missing/unreadable calendars fail closed.
+
+With instant direct booking enabled, connect the private Lodge feed under Airbnb’s calendar settings. Only a confirmed deposit publishes the stayed nights. Queries, price reviews and in-progress checkouts do not appear in the feed. An unsuccessful backend read returns HTTP 503 so it cannot appear to be an empty calendar.
 
 Checkout charges the exact quoted deposit in USD. The remaining balance is not collected by this Checkout. Existing compatible open sessions are reused; the payment window and Stripe idempotency key remain anchored to the first checkout attempt.
 

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
-
-export const metadata: Metadata = { title: "House Audio · Guidebook", robots: { index: false, follow: false } };
-export { default } from "@/app/audio/page";
+import type { Metadata } from 'next';
+export const metadata: Metadata = { title: 'Your music · Guidebook' };
+// The persistent shell keeps the same player across panel navigation.
+export default function GuestbookAudioPage() { return null; }

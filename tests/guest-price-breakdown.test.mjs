@@ -30,6 +30,17 @@ test("separate non-weekend extras stay visible while cleaning remains bundled", 
   assert.equal(price.matches_total, true);
 });
 
+test("mixed December rates stay in lodging when reopening a saved quote", () => {
+  const price = guestPriceBreakdown({
+    nightly_cents: 16900, cleaning_cents: 0, pet_cents: 5000,
+    other_cents: 29359, other_label: 'Nightly rate adjustment', tax_cents: 7975,
+    total_cents: 76134,
+  }, 2);
+  assert.equal(price.stay_cents, 63159);
+  assert.equal(price.other_cents, 0);
+  assert.equal(price.matches_total, true);
+});
+
 test("a price mismatch fails the guest checkout display gate", async () => {
   const quote = {
     nightly_cents: 15000, cleaning_cents: 8000, pet_cents: 5000,
