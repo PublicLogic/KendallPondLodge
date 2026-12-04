@@ -314,7 +314,7 @@ export function StayRequestForm({
       ? nightsBetween(checkIn, checkOut)
       : 0;
   const pricedNights = checkIn && nights > 0 ? rateNights(checkIn, nights) : null;
-  const decemberNights = pricedNights?.december ?? 0;
+  const extraGuests = Math.max(0, (guests ?? 0) - INCLUDED_GUESTS);
 
   function rangeIsClear(start: string, end: string) {
     const total = nightsBetween(start, end);
@@ -546,13 +546,10 @@ export function StayRequestForm({
         </label>
 
         <div className="booking-fine stay-guest-pricing" id="guest-pricing">
-          {decemberNights > 0 && <>
-            {dollars.format(DECEMBER_RATE.nightlyCents / 100)} per night includes up to {DECEMBER_RATE.includedGuests} guests
-            {' '}on {decemberNights === nights ? 'your selected nights.' : `${decemberNights} of your nights. Other nights include up to ${INCLUDED_GUESTS} guests.`}
-          </>}
-          {pricedNights && !decemberNights && <>The nightly rate includes up to {INCLUDED_GUESTS} guests.</>}
-          {!pricedNights && <>Choose your dates to see the nightly rate and how many guests it includes.</>}
-          {' '}Each additional guest is {dollars.format(EXTRA_GUEST_NIGHTLY_CENTS / 100)} per night.
+          {pricedNights?.december === nights
+            ? <>Your {dollars.format(DECEMBER_RATE.nightlyCents / 100)} nightly rate includes the first {INCLUDED_GUESTS} guests.</>
+            : <>The nightly rate includes the first {INCLUDED_GUESTS} guests.</>}
+          {' '}Each additional guest adds {dollars.format(EXTRA_GUEST_NIGHTLY_CENTS / 100)} per night.
         </div>
       </div>
 
@@ -566,7 +563,7 @@ export function StayRequestForm({
           <p className="booking-party-summary">{formatSelectedDate(checkIn)} – {formatSelectedDate(checkOut)} · {guests} {guests === 1 ? 'guest' : 'guests'}{(pets ?? 0) > 0 && ` · ${pets} ${pets === 1 ? 'pet' : 'pets'}`}</p>
           <dl className="booking-totals">
             <div><dt>Lodging · cleaning included</dt><dd>{dollars.format((offer.stay_cents - offer.extra_guest_cents) / 100)}</dd></div>
-            <div id="stay-guest-fee"><dt>Additional guests</dt><dd>{offer.extra_guest_cents > 0 ? dollars.format(offer.extra_guest_cents / 100) : 'Included'}</dd></div>
+            <div id="stay-guest-fee"><dt>{extraGuests ? `${extraGuests} extra guest${extraGuests === 1 ? '' : 's'} × ${nights} night${nights === 1 ? '' : 's'} × ${dollars.format(EXTRA_GUEST_NIGHTLY_CENTS / 100)}` : 'Additional guests'}</dt><dd>{offer.extra_guest_cents > 0 ? dollars.format(offer.extra_guest_cents / 100) : 'Included'}</dd></div>
             {(pets ?? 0) > 0 && <div><dt>Pets</dt><dd>{dollars.format(offer.pet_cents / 100)}</dd></div>}
             {offer.other_cents > 0 && <div><dt>{offer.other_label}</dt><dd>{dollars.format(offer.other_cents / 100)}</dd></div>}
             <div><dt>Taxes</dt><dd>{dollars.format(offer.tax_cents / 100)}</dd></div>

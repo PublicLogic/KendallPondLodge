@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { extraGuestTotal, priceLodging, rateNights } from "@/lib/kpl-nightly-rates";
+import { EXTRA_GUEST_NIGHTLY_CENTS, INCLUDED_GUESTS, extraGuestNightly, priceLodging } from "@/lib/kpl-nightly-rates";
 
 type Pricing = {
   base_nightly_cents: number;
@@ -28,7 +28,7 @@ export function DirectRateCheck({ pricing, today }: { pricing: Pricing; today: s
   const guests = Math.max(1, Math.min(8, Math.floor(guestCount || 1)));
   const hasDate = /^\d{4}-\d{2}-\d{2}$/.test(checkIn);
   const nightsSubtotal = hasDate ? priceLodging(checkIn, nights, guests, pricing).total : 0;
-  const extraGuests = hasDate ? extraGuestTotal(guests, rateNights(checkIn, nights)) : 0;
+  const extraGuests = extraGuestNightly(guests) * nights;
   const petFee = pets > 0 ? pricing.pet_fee_cents * (pricing.pet_fee_mode === "per_pet" ? pets : 1) : 0;
   const stay = nightsSubtotal + pricing.cleaning_cents;
   const taxable = nightsSubtotal + (pricing.taxable_fees ? pricing.cleaning_cents + petFee : 0);
@@ -69,7 +69,8 @@ export function DirectRateCheck({ pricing, today }: { pricing: Pricing; today: s
       </div>
       {hasDate && <div className="owner-rate-check-result" role="status" aria-live="polite">
         <div><span>Lodging · cleaning included</span><strong>{money(stay - extraGuests)}</strong></div>
-        {extraGuests > 0 && <div><span>Additional guests</span><strong>{money(extraGuests)}</strong></div>}
+        <p>The nightly rate includes the first {INCLUDED_GUESTS} guests. Each additional guest adds {money(EXTRA_GUEST_NIGHTLY_CENTS)} per night.</p>
+        <div><span>Additional guests · {nights} {nights === 1 ? "night" : "nights"}</span><strong>{extraGuests ? money(extraGuests) : 'Included'}</strong></div>
         <div><span>Pets (separate)</span><strong>{money(petFee)}</strong></div>
         <div><span>Tax</span><strong>{money(tax)}</strong></div>
         <div><span>Direct total</span><strong>{money(total)}</strong></div>

@@ -4,7 +4,6 @@ export const DECEMBER_RATE = {
   startsOn: '2026-12-01',
   endsBefore: '2026-12-20',
   nightlyCents: 16900,
-  includedGuests: 4,
 } as const;
 
 export function rateNights(checkIn: string, nights: number, lodge = true) {
@@ -21,23 +20,22 @@ export function rateNights(checkIn: string, nights: number, lodge = true) {
   return { weekends, december, weekdays: nights - weekends - december };
 }
 
-export function extraGuestNightly(guests: number, included: number = INCLUDED_GUESTS) {
+export function extraGuestNightly(guests: number) {
   if (!Number.isInteger(guests) || guests < 1 || guests > 8) throw new Error('Invalid guest count');
-  return Math.max(0, guests - included) * EXTRA_GUEST_NIGHTLY_CENTS;
+  return Math.max(0, guests - INCLUDED_GUESTS) * EXTRA_GUEST_NIGHTLY_CENTS;
 }
 
 export function extraGuestTotal(guests: number, nights: ReturnType<typeof rateNights>) {
-  return (nights.weekdays + nights.weekends) * extraGuestNightly(guests)
-    + nights.december * extraGuestNightly(guests, DECEMBER_RATE.includedGuests);
+  return (nights.weekdays + nights.weekends + nights.december) * extraGuestNightly(guests);
 }
 
 export function priceLodging(checkIn: string, nights: number, guests: number,
   rates: { base_nightly_cents: number; weekend_nightly_cents: number }, lodge = true) {
   const counts = rateNights(checkIn, nights, lodge);
-  const standardExtra = lodge ? extraGuestNightly(guests) : 0;
-  const weekday = rates.base_nightly_cents + standardExtra;
-  const weekend = rates.weekend_nightly_cents + standardExtra;
-  const december = DECEMBER_RATE.nightlyCents + (counts.december ? extraGuestNightly(guests, DECEMBER_RATE.includedGuests) : 0);
+  const guestFeePerNight = lodge ? extraGuestNightly(guests) : 0;
+  const weekday = rates.base_nightly_cents + guestFeePerNight;
+  const weekend = rates.weekend_nightly_cents + guestFeePerNight;
+  const december = DECEMBER_RATE.nightlyCents + guestFeePerNight;
   const total = counts.weekdays * weekday + counts.weekends * weekend + counts.december * december;
 
   // A saved quote supports one nightly amount plus a nonnegative adjustment.
