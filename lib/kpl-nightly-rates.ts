@@ -1,5 +1,5 @@
 export const INCLUDED_GUESTS = 2;
-export const EXTRA_GUEST_NIGHTLY_CENTS = 12870;
+export const EXTRA_GUEST_NIGHTLY_CENTS = 12000;
 export const DECEMBER_RATE = {
   startsOn: '2026-12-01',
   endsBefore: '2026-12-20',
