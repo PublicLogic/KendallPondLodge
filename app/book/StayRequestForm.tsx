@@ -15,6 +15,7 @@ type Props = {
   action: ServerAction;
   unavailableDates: string[];
   today: string;
+  lastArrival: string | null;
   availabilityReady: boolean;
   initialError?: string;
   priceAction: (stay: StaySelection) => Promise<PriceResult>;
@@ -121,6 +122,7 @@ function monthDays(month: Month) {
 function DateMonth({
   month,
   today,
+  lastArrival,
   blocked,
   start,
   end,
@@ -132,6 +134,7 @@ function DateMonth({
 }: {
   month: Month;
   today: string;
+  lastArrival: string | null;
   blocked: Set<string>;
   start: string | null;
   end: string | null;
@@ -195,7 +198,7 @@ function DateMonth({
                 rangeIsClear(start, iso);
             } else {
               selectable =
-                !past &&
+                !past && !!lastArrival && iso <= lastArrival &&
                 !blockedNight;
             }
           }
@@ -266,6 +269,7 @@ export function StayRequestForm({
   action,
   unavailableDates,
   today,
+  lastArrival,
   availabilityReady,
   initialError,
   priceAction,
@@ -332,7 +336,7 @@ export function StayRequestForm({
     if (!availabilityReady) return;
 
     if (!checkIn || checkOut) {
-      if (iso <= today || blocked.has(iso)) return;
+      if (iso <= today || !lastArrival || iso > lastArrival || blocked.has(iso)) return;
 
       setCheckIn(iso);
       setCheckOut(null);
@@ -341,7 +345,7 @@ export function StayRequestForm({
     }
 
     if (iso <= checkIn) {
-      if (iso > today && !blocked.has(iso)) {
+      if (iso > today && lastArrival && iso <= lastArrival && !blocked.has(iso)) {
         setCheckIn(iso);
         setCheckOut(null);
         setHover(null);
@@ -462,6 +466,7 @@ export function StayRequestForm({
 
           <button
             aria-label="Next month"
+            disabled={!lastArrival || monthKey(viewMonth) >= monthKey(monthFromIso(selectingCheckout && checkIn ? addDays(checkIn,30) : lastArrival))}
             onClick={() =>
               setViewMonth((month) => shiftMonth(month, 1))
             }
@@ -483,6 +488,7 @@ export function StayRequestForm({
             selectingCheckout={selectingCheckout}
             start={checkIn}
             today={today}
+            lastArrival={lastArrival}
           />
 
           <DateMonth
@@ -496,9 +502,11 @@ export function StayRequestForm({
             selectingCheckout={selectingCheckout}
             start={checkIn}
             today={today}
+            lastArrival={lastArrival}
           />
         </div>
 
+        {lastArrival && <p>Choose an arrival through {formatSelectedDate(lastArrival)}. Summer and holiday stays usually require three nights.</p>}
         <div className="stay-calendar-key">
           <span>
             <i className="stay-key-open" />

@@ -17,7 +17,7 @@ import {
   nightsBetween,
   propertyToday,
 } from '@/lib/booking.mjs';
-import { instantBookingAvailable } from '@/lib/direct-pricing.mjs';
+import { instantBookingAvailable, lastDirectArrival } from '@/lib/direct-pricing.mjs';
 
 import { getStayPrice, requestStay } from './actions';
 import { StayRequestForm } from './StayRequestForm';
@@ -48,18 +48,20 @@ export default async function BookPage({
   const { status } = await searchParams;
 
   const enabled = directBookingEnabled() && paymentConfigured();
+  const today = propertyToday();
+  let lastArrival: string | null = null;
   let instant = false;
   if (enabled) {
     try {
-      instant = instantBookingAvailable(await bookingClient().instantSettings());
+      const settings = await bookingClient().instantSettings();
+      instant = instantBookingAvailable(settings);
+      lastArrival = lastDirectArrival(today,settings);
     } catch {
       instant = false;
     }
   }
   const unavailableAtSubmit = status === 'unavailable';
   const bookable = enabled && instant && !unavailableAtSubmit;
-  const today = propertyToday();
-
   const unavailable = new Set<string>();
   let availabilityReady = bookable;
 
@@ -75,10 +77,10 @@ export default async function BookPage({
     }
 
     try {
-      const bookings =
-        (await bookingClient().list(100)) as Booking[];
+      const client = bookingClient();
+      const [bookings, paid] = await Promise.all([client.list(100),client.paidCalendar(today)]) as [Booking[],Booking[]];
 
-      for (const booking of bookings) {
+      for (const booking of [...bookings, ...paid]) {
         if (!BLOCKING_DIRECT_STATUSES.has(booking.status)) {
           continue;
         }
@@ -159,6 +161,7 @@ export default async function BookPage({
               initialError={status ? publicError(status) : undefined}
               priceAction={getStayPrice}
               today={today}
+              lastArrival={lastArrival}
               unavailableDates={[...unavailable].sort()}
             />
           )}

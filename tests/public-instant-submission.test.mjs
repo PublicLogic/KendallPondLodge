@@ -34,6 +34,7 @@ function fixture(t) {
   const client = {
     instantSettings: t.mock.fn(async () => active),
     list: t.mock.fn(async () => []),
+    paidCalendar: t.mock.fn(async () => []),
     createRequest: t.mock.fn(async () => ({ id: requestId })),
     autoPrice: t.mock.fn(async () => ({ quote_token: quoteToken })),
     sendQuote: t.mock.fn(async () => {}),
@@ -47,6 +48,7 @@ function fixture(t) {
     'next/server': { after },
     '@/lib/booking-db': { bookingClient: () => client, directBookingEnabled: () => true, paymentConfigured: () => true, BookingServiceError, publicError },
     '@/lib/airbnb-ical.mjs': airbnb,
+    '@/lib/kpl-nightly-rates': require('../lib/kpl-nightly-rates.ts'),
     '@/lib/booking-stripe': { stripeRequest: stripe },
     './book.module.css': { default: {} },
     './StayRequestForm': { StayRequestForm: () => 'Direct booking form' },
@@ -234,4 +236,19 @@ test('overlapping dates cannot be priced or create an intake', async t => {
   client.list.mock.mockImplementation(async () => [{ ...stay, status: 'checkout' }]);
   assert.match((await price(stay)).message, /no longer available/);
   assert.equal(client.createRequest.mock.callCount(), 0);
+});
+
+test('summer preview explains the minimum, verifies an actual two-night gap, and rejects an old paid booking outside the recent list',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-04T16:00:00Z')});
+  const f=fixture(t), stay={check_in:'2027-08-23',check_out:'2027-08-25',guests:4,pets:0};
+  f.client.instantSettings.mock.mockImplementation(async()=>rates);
+  const reserved='BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20270820\nDTEND;VALUE=DATE:20270823\nSUMMARY:Reserved\nEND:VEVENT\nEND:VCALENDAR';
+  f.airbnb.fetchAirbnbIcs.mock.mockImplementation(async()=>reserved);
+  assert.match((await f.price(stay)).message,/at least 3 nights/);
+  const booked={status:'confirmed',paid_at:'2026-12-02T10:00:00Z',check_in:stay.check_out,check_out:'2027-08-28'};
+  f.client.paidCalendar.mock.mockImplementation(async()=>[booked]);
+  assert.equal((await f.price(stay)).offer.total_cents,115721);
+  f.client.paidCalendar.mock.mockImplementation(async()=>[{...booked,check_in:stay.check_in}]);
+  assert.match((await f.price(stay)).message,/no longer available/);
+  assert.equal(f.client.createRequest.mock.callCount(),0);assert.equal(f.stripe.mock.callCount(),0);
 });

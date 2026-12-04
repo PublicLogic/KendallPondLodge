@@ -31,7 +31,7 @@ test(
 
     assert.match(
       page,
-      /bookingClient\(\)\.list\(100\)/,
+      /client\.list\(100\)/,
     );
 
     for (const status of [
