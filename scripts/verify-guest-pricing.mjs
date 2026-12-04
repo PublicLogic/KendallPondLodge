@@ -24,7 +24,7 @@ async function main() {
       const hint = page.locator('#guest-pricing');
       const amount = hint.locator('output');
       assert.equal(await guests.getAttribute('aria-describedby'), 'guest-pricing');
-      assert.match(await hint.innerText(), /\$128\.70 per night/);
+      assert.match(await hint.innerText(), /\$120\.00 per night/);
       assert.equal(await amount.innerText(), '');
       assert.equal(await page.locator('input[name="guest_name"]').count(), 0, 'browsing does not require contact details');
 

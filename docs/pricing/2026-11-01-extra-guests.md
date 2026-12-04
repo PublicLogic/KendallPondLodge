@@ -12,7 +12,7 @@ The two occupied nights of December 16–18 cost $338 for four people. A fifth g
 
 ## November 1 decision (superseded for new quotes)
 
-Owner decision, November 1, 2026: include two guests in the base rate; charge $128.70 per additional guest per night. This is 10% below the verified Airbnb extra-guest setting of $143 after two guests. Maximum occupancy remains eight. This does not guarantee a fixed discount against every Airbnb stay total or synchronize Airbnb Smart Pricing.
+Owner decision, November 1, 2026: include two guests in the base rate; charge $128.70 per additional guest per night. The November 1 source comment used $143 as an Airbnb comparison. It does not verify current Airbnb settings or the difference between full stay totals. Maximum occupancy remains eight.
 
 KPL's server reads the saved request and property settings from PJ, calculates the quote and submits it to the existing quote endpoint. The companion PuddleJumper change applies the same date and occupancy rules to the Lodge's auto-price endpoint. The booking service saves the agreed cent amounts for checkout and receipts.
 
