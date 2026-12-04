@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 const links = [
-  {href:"/owner",label:"Overview"},
+  {href:"/owner",label:"Today"},
   {href:"/owner/bookings",label:"Bookings"},
   {href:"/owner/availability",label:"Availability"},
   {href:"/owner/settings",label:"Settings"},
@@ -39,7 +39,7 @@ export function OwnerShell({children}:{children:ReactNode}) {
         <span>Lodge at Kendall Pond</span>
       </div>
 
-      <Link href="/book" className="kpl-owner-preview">Preview booking</Link>
+      <Link href="/book" className="kpl-owner-preview">Guest booking page</Link>
     </header>
 
     <div className="kpl-owner-body">
@@ -48,14 +48,14 @@ export function OwnerShell({children}:{children:ReactNode}) {
           {links.map(l=><Link key={l.href} href={l.href} aria-current={active(l.href)?"page":undefined}>{l.label}</Link>)}
         </nav>
         <div className="kpl-owner-credit">
-          <strong>One Lodge. Your controls.</strong>
+          <strong>Lodge owner desk</strong>
           <Image
             src="/brand/stay/puddlejumper-stay.png"
             alt="PuddleJumper STAY — Lodging and hospitality"
             width={401}
             height={422}
           />
-          <span>By PublicLogic</span>
+          <span>STAY framework by PublicLogic</span>
         </div>
       </aside>
 

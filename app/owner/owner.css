@@ -948,3 +948,37 @@
     border-bottom:0;
   }
 }
+
+/* Private host desk. Keep task links and their counts together on narrow screens. */
+.kpl-owner .owner-today{max-width:68rem;margin:0 auto;padding:0}
+.kpl-owner .desk-heading{display:flex;align-items:end;justify-content:space-between;gap:1rem;margin-bottom:1.5rem}
+.kpl-owner .desk-eyebrow{font-size:.73rem;letter-spacing:.11em;text-transform:uppercase;font-weight:700;color:#466155;margin:0 0 .45rem}
+.kpl-owner .desk-heading h1{color:#163d31;font:600 clamp(2rem,4.2vw,3.6rem)/1.12 Georgia,serif;letter-spacing:-.035em;margin:0}
+.kpl-owner .desk-heading time,.kpl-owner .desk-foot{color:#4a5c53;font-size:.89rem}
+.kpl-owner .desk-panel{background:#fff;border:1px solid #d2ddd6;border-radius:.85rem;padding:clamp(1rem,2.4vw,1.6rem);min-width:0}
+.kpl-owner .desk-panel h2{color:#183c30;font-size:1.22rem;line-height:1.35;margin:0 0 .8rem}
+.kpl-owner .desk-panel p,.kpl-owner .desk-view-help{color:#495c51;line-height:1.5}
+.kpl-owner .desk-panel a:not(.desk-task),.kpl-owner .desk-foot a{color:#1b5a42;font-weight:650;text-underline-offset:.18em}
+.kpl-owner .desk-columns{display:grid;grid-template-columns:1.1fr 1fr;gap:1rem;margin:1rem 0}
+.kpl-owner .desk-tasks,.kpl-owner .desk-stays{list-style:none;padding:0;margin:0}
+.kpl-owner .desk-tasks li+li,.kpl-owner .desk-stays li+li{border-top:1px solid #dce5de}
+.kpl-owner .desk-task{display:grid;grid-template-columns:minmax(0,1fr) auto 1rem;align-items:center;gap:.8rem;padding:.85rem .35rem;min-height:48px;color:#173c30;text-decoration:none;line-height:1.4}
+.kpl-owner .desk-task:hover strong{text-decoration:underline;text-underline-offset:.18em}
+.kpl-owner .desk-task p,.kpl-owner .desk-stays p{margin:.2rem 0 0;font-size:.9rem}
+.kpl-owner .desk-total{font-weight:700;font-variant-numeric:tabular-nums}
+.kpl-owner .desk-task-urgent .desk-total{color:#7a3614;background:#fff1da;padding:.15rem .55rem;border-radius:.35rem}
+.kpl-owner .desk-stays li{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.65rem 0}
+.kpl-owner .desk-stays li>span{font-size:.82rem;color:#315c48}
+.kpl-owner .desk-foot{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem}
+.kpl-owner .desk-foot p{flex:1 1 16rem}
+.kpl-owner .desk-foot button{min-height:44px;padding:0 .7rem;text-decoration:underline;color:#334d40;background:none;border:0;cursor:pointer}
+.kpl-owner .desk-views{display:flex;flex-wrap:wrap;gap:.4rem;margin:1rem 0 .4rem;padding:0;border:0;background:transparent}
+.kpl-owner .desk-views a{display:inline-flex;align-items:center;gap:.45rem;min-height:44px;padding:.45rem .7rem;border:1px solid #acbeb3;border-radius:.5rem;background:white;color:#1a4634;text-decoration:none;font-weight:650;font-size:.9rem}
+.kpl-owner .desk-views a[aria-current=page]{background:#184b36;border-color:#184b36;color:white}
+.kpl-owner .desk-views a .desk-filter-count{font-size:.82rem;color:inherit;background:transparent;border:none;padding:0;margin:0}
+.kpl-owner .desk-view-help{margin:0 0 1.2rem}
+.kpl-owner :is(.owner-today,.desk-views) :is(a,button):focus-visible{outline:3px solid #17649a;outline-offset:2px}
+@media(max-width:700px){.kpl-owner .desk-heading{display:block}.kpl-owner .desk-heading time{display:block;margin-top:.5rem}.kpl-owner .desk-columns{grid-template-columns:1fr}.kpl-owner .owner-today{padding-bottom:4rem}.kpl-owner .desk-task{gap:.45rem}}
+.kpl-owner .desk-filing-form fieldset{border:1px solid #c7d5cb;border-radius:.5rem;padding:.75rem 1rem;margin:1rem 0}
+.kpl-owner .desk-filing-form legend{font-weight:650;padding:0 .3rem}
+.kpl-owner .desk-filing-form button{min-height:44px;color:#22543e;background:#fff;border:1px solid #a8b9ae;border-radius:.35rem;padding:.4rem .8rem;font:inherit;cursor:pointer}
