@@ -18,7 +18,9 @@ import {
 } from '@/lib/airbnb-ical.mjs';
 
 import { nightsBetween, stayNights, propertyToday } from '@/lib/booking.mjs';
-import { extraGuestTotal, instantBookingAvailable, priceStay, rateNights } from '@/lib/direct-pricing.mjs';
+import { dayPlus } from '@/lib/kpl-nightly-rates';
+import { verifiedGapFromCalendars } from '@/lib/direct-gap.mjs';
+import { extraGuestTotal, instantBookingAvailable, lastDirectArrival, minimumForStay, priceStay, rateNights, shortGapCandidate } from '@/lib/direct-pricing.mjs';
 import { guestPriceBreakdown } from '@/lib/guest-price-breakdown.mjs';
 import { UUID } from '@/lib/pj-booking-client.mjs';
 
@@ -94,18 +96,20 @@ function directStayOverlap(
 
 async function checkAvailability(client: ReturnType<typeof bookingClient>, stay: StaySelection) {
   const wantedNights = nightsBetween(stay.check_in, stay.check_out);
-  const [ics, existing] = await Promise.all([
+  const [ics, existing, paid] = await Promise.all([
     fetchAirbnbIcs({
       fresh: true,
     }),
     client.list(100) as Promise<Booking[]>,
+    client.paidCalendar(dayPlus(stay.check_in,-1)) as Promise<Booking[]>,
   ]);
   if (airbnbStayStatus(ics, wantedNights) !== 'free') {
     throw new BookingServiceError(409, 'calendar_conflict');
   }
-  if (directStayOverlap(wantedNights, existing)) {
+  if (directStayOverlap(wantedNights, [...existing, ...paid])) {
     throw new BookingServiceError(409, 'overlapping_active_stay');
   }
+  return {ics,paid};
 }
 
 export async function getStayPrice(stay: StaySelection): Promise<{offer: SelectedStayOffer} | {message: string}> {
@@ -118,11 +122,14 @@ export async function getStayPrice(stay: StaySelection): Promise<{offer: Selecte
     }
     const client = bookingClient();
     const settings = await client.instantSettings();
-    if (instantBookingAvailable(settings) && nights < settings.min_nights) {
-      return {message: `Choose at least ${settings.min_nights} nights for this stay.`};
-    }
-    const price = priceStay(stay, settings);
-    await checkAvailability(client, stay);
+    if (!instantBookingAvailable(settings)) return {message: 'Direct checkout is temporarily unavailable.'};
+    const last = lastDirectArrival(propertyToday(), settings);
+    if (!last || stay.check_in > last) return {message: 'Those arrival dates are outside the current booking window.'};
+    const {ics,paid} = await checkAvailability(client, stay);
+    const gap = shortGapCandidate(stay, settings) && verifiedGapFromCalendars(stay, ics, paid);
+    const minimum = minimumForStay(stay, nights, settings, gap);
+    if (nights < minimum) return {message: `Choose at least ${minimum} nights for this stay.`};
+    const price = priceStay(stay, settings, new Date(), gap);
     return {offer: {...offerForGuest({...stay, ...price}),
       extra_guest_cents: extraGuestTotal(stay.guests, rateNights(stay.check_in, nights))}};
   } catch (error) {

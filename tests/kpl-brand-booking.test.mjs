@@ -45,7 +45,8 @@ test("Calendar-first booking keeps live guards, accurate fallback and Stripe pat
   assert.match(book, /const bookable = enabled && instant/);
   assert.match(book, /fetchAirbnbIcs\(\{ fresh: true \}\)/);
   assert.match(book, /blockedNightsFromIcs\(ics\)/);
-  assert.match(book, /bookingClient\(\)\.list\(100\)/);
+  assert.match(book, /client\.list\(100\)/);
+  assert.match(book, /client\.paidCalendar\(today\)/);
   assert.match(book, /BLOCKING_DIRECT_STATUSES/);
   assert.match(book, /!bookable \? \(/);
   assert.match(book, /!availabilityReady \? \(/);
