@@ -9,14 +9,13 @@ import {
   bookingClient,
   publicError,
   type Booking,
-  type BookingAttention,
   type BookingMessageState,
-  type BookingMessagingStatus,
   usd,
 } from "@/lib/booking-db";
 
 import {
   nightsBetween,
+  propertyToday,
   quoteHasPaymentWindow,
 } from "@/lib/booking.mjs";
 
@@ -25,6 +24,7 @@ import {
   fetchAirbnbIcs,
 } from "@/lib/airbnb-ical.mjs";
 
+import { bookingBucket, bookingMode, canFile, deskHelp, deskLabels, deskTabs, deskView, makeDesk, paymentActions, paymentId } from "@/lib/owner-desk";
 import { requireKplOwner } from "@/lib/require-kpl-owner";
 
 import {
@@ -34,6 +34,7 @@ import {
   resolvePaymentProblem,
 } from "./actions";
 
+import { fileOwnerItem } from "../filing/actions";
 import { QuoteLinkActions } from "./QuoteLinkActions";
 
 export const metadata: Metadata = {
@@ -63,11 +64,13 @@ function statusLabel(
   stayStatus: string | null,
   quoteMessage: BookingMessageState | null | undefined,
   instant = false,
+  manual = false,
 ) {
   if (request.status === "requested") return "New";
 
   if (request.status === "quoted") {
     if (instant) return "Ready to pay";
+    if (!manual) return "Quoted";
     if (stayStatus !== "owner-blocked") return "Waiting for Airbnb block";
     return quoteSent(quoteMessage) ? "Sent" : "Quote ready";
   }
@@ -75,7 +78,8 @@ function statusLabel(
   if (request.status === "checkout") return instant ? "Checkout" : "Paying";
   if (request.status === "confirmed") return "Confirmed";
   if (request.status === "expired") return "Expired";
-  return "Declined";
+  if (request.status === "declined") return "Declined";
+  return "Needs review";
 }
 
 function workflowPosition(
@@ -90,12 +94,12 @@ function workflowPosition(
     if (request.status === "quoted") return 2;
     return 1;
   }
-  if (request.status === "confirmed") return 7;
+  if (request.status === "confirmed") return 6;
   if (request.status === "checkout") return 5;
 
   if (request.status === "quoted") {
     if (stayStatus !== "owner-blocked") return 3;
-    return quoteSent(quoteMessage) ? 5 : 4;
+    return 4;
   }
 
   if (request.status === "requested") return 1;
@@ -149,50 +153,30 @@ export default async function OwnerBookings({
 }: {
   searchParams: Promise<{
     status?: string;
+    view?: string | string[];
   }>;
 }) {
   await requireKplOwner("/owner/bookings");
 
-  const { status } = await searchParams;
-
-  let attention: BookingAttention | null = null;
-  let attentionFailed = false;
-  let messaging: BookingMessagingStatus | null = null;
-  let instantEnabled = false;
+  const { status, view: rawView } = await searchParams;
+  const view = deskView(rawView);
 
   const configured = bookingConfigured();
-
-  let requests: Booking[] = [];
-  let failed = false;
-
-  if (configured) {
-    try {
-      requests = await bookingDb<Booking[]>(
-        "kpl_booking_requests?select=*&order=created_at.desc&limit=100",
-      );
-    } catch {
-      failed = true;
-    }
-
-    try {
-      attention = await bookingAttention();
-    } catch {
-      attentionFailed = true;
-    }
-
-    try {
-      messaging = await bookingMessageStatus();
-    } catch {
-      messaging = null;
-    }
-
-    try {
-      instantEnabled = (await bookingClient().instantSettings())?.enabled === true;
-    } catch {
-      instantEnabled = false;
-    }
+  async function read<T>(run:()=>Promise<T>):Promise<T|null> {
+    try { return await run(); } catch { return null; }
   }
-
+  const [rows, report, messaging, settings, filing] = configured ? await Promise.all([
+    read(()=>bookingDb<Booking[]>("kpl_booking_requests?select=*&order=created_at.desc&limit=100")),
+    read(()=>bookingAttention()), read(()=>bookingMessageStatus()),
+    read(()=>bookingClient().instantSettings()), read(()=>bookingClient().ownerFiling()),
+  ]) : [null,null,null,null,null] as const;
+  const failed = configured && !Array.isArray(rows);
+  const requests:Booking[] = Array.isArray(rows) ? rows : [];
+  const attention = report && Array.isArray(report.items) ? report : null;
+  const attentionFailed = configured && !attention;
+  const mode = bookingMode(settings);
+  const instantEnabled = mode === "instant";
+  const manualEnabled = mode === "manual";
   let airbnbIcs: string | null = null;
   let airbnbCheckFailed = false;
 
@@ -212,35 +196,11 @@ export default async function OwnerBookings({
     }
   }
 
-  const actionItems =
-    attention?.items.filter((item) =>
-      item.problems.some(
-        (problem) =>
-          problem.severity === "action",
-      ),
-    ) ?? [];
-
-  const counts = {
-    new: requests.filter(
-      (request) =>
-        request.status === "requested",
-    ).length,
-
-    quoted: requests.filter(
-      (request) =>
-        request.status === "quoted",
-    ).length,
-
-    paying: requests.filter(
-      (request) =>
-        request.status === "checkout",
-    ).length,
-
-    confirmed: requests.filter(
-      (request) =>
-        request.status === "confirmed",
-    ).length,
-  };
+  const actionItems = paymentActions(attention?.items ?? []);
+  const now = new Date();
+  const context = { today: propertyToday(now), now: now.getTime(), filing: attention ? (filing??undefined) : undefined, attentionIds: new Set(actionItems.map(paymentId).filter((id): id is string => !!id)) };
+  const groups = makeDesk(requests, context);
+  const visible = groups[view];
 
   return (
     <main
@@ -256,8 +216,7 @@ export default async function OwnerBookings({
           <h1>Bookings</h1>
 
           <p>
-            One workflow from guest request to
-            verified payment.
+            The latest 100 direct booking requests. Choose a view to see what needs a response.
           </p>
         </div>
 
@@ -278,22 +237,28 @@ export default async function OwnerBookings({
         </div>
       </header>
 
-      <div className="owner-booking-counts" aria-label="Booking status">
-        <span><strong>{counts.new}</strong> New</span>
-        <span><strong>{counts.quoted}</strong> Held</span>
-        <span><strong>{counts.paying}</strong> Paying</span>
-        <span><strong>{counts.confirmed}</strong> Confirmed</span>
-      </div>
+      <nav className="owner-booking-counts desk-views" aria-label="Filter direct bookings">
+        {deskTabs.map(tab => <Link key={tab} href={tab === "active" ? "/owner/bookings" : "/owner/bookings?view=" + tab} aria-current={view === tab ? "page" : undefined}>
+          {deskLabels[tab]}{configured && !failed && !attentionFailed && filing && <span className="desk-filter-count">{groups[tab].length}</span>}
+        </Link>)}
+      </nav>
+      <p className="desk-view-help">{deskHelp[view]}</p>
+      {configured && !filing && <p role="status" className="booking-alert">Shared test and junk labels are unavailable. Bookings remain in their regular views.</p>}
+      {configured && mode === "unknown" && <p className="booking-alert" role="status">Booking settings couldn’t be checked. Refresh before changing a quote or calendar.</p>}
 
       {status && (
         <p
           role="status"
           className="booking-alert owner-booking-flash"
         >
-          {status === "auto-priced"
+          {status === "filed" ? "Saved to Test & junk. Both hosts see this label."
+            : status === "restored" ? "Restored to its regular booking view."
+            : status === "filing-conflict" ? "This record changed. Refresh and review its current status."
+            : status === "filing-failed" ? "The label could not be saved. No booking was changed."
+            : status === "auto-priced"
             ? "Booking policy applied. The stay is held while the guest reviews price and payment."
             : status === "quoted"
-              ? "Quote created. Block every quoted night on Airbnb, then refresh."
+              ? "Quote created. Check its payment status before changing availability."
             : status === "quote-sent"
               ? "Quote email was accepted by the connected provider."
               : status === "quote-held"
@@ -330,7 +295,7 @@ export default async function OwnerBookings({
       )}
 
       {attention && actionItems.length > 0 && (
-        <details className="owner-booking-attention owner-attention-crm">
+        <details className="owner-booking-attention owner-attention-crm" id="payment-follow-up" open>
           <summary className="owner-booking-section-head">
             <div>
               <p className="eyebrow">
@@ -429,21 +394,21 @@ export default async function OwnerBookings({
 
       {!failed &&
         configured &&
-        requests.length === 0 && (
+        !(view === "filed" && (!filing || attentionFailed)) && visible.length === 0 && (
           <div className="owner-booking-empty">
-            <p className="eyebrow">
-              Nothing waiting
-            </p>
-            <h2>No direct requests yet.</h2>
-            <p>
-              New guest requests from /book will
-              appear here.
-            </p>
+            <h2>{view === "active" ? "No active requests in this list." : "No bookings in this view."}</h2>
+            {view !== "active" && <Link href="/owner/bookings">Back to active bookings</Link>}
           </div>
         )}
 
       <section className="owner-booking-list">
-        {requests.map((request) => {
+        {visible.map((request) => {
+          const bucket = bookingBucket(request, context);
+          const staleQuote = request.status === "quoted" && !quoteHasPaymentWindow(request.quote_expires);
+          const ownerLabel = filing?.get(request.id);
+          const filedAway = bucket === "filed";
+          const bookingNeedsReview = bucket === "review";
+          const paymentConcern = attentionFailed || context.attentionIds.has(request.id) || !!request.refund_reason || !!request.reservation_sync_error || (request.status !== "confirmed" && !!request.paid_at);
           const stayStatus =
             airbnbIcs &&
             ["requested", "quoted"].includes(
@@ -518,16 +483,30 @@ export default async function OwnerBookings({
                 <span
                   className={`owner-booking-status status-${request.status}`}
                 >
-                  {statusLabel(request, stayStatus, quoteMessage, instantEnabled)}
+                  {bookingNeedsReview ? (staleQuote && !paymentConcern ? "Review expired price" : "Needs review") : filedAway ? (ownerLabel === "test" ? "Host marked as test" : "Host marked as junk") : statusLabel(request, stayStatus, quoteMessage, instantEnabled, manualEnabled)}
                 </span>
               </summary>
 
-              <WorkflowRail
+              {mode !== "unknown" && !bookingNeedsReview && !filedAway && bucket !== "history" && <WorkflowRail
                 request={request}
                 stayStatus={stayStatus}
                 quoteMessage={quoteMessage}
                 instant={instantEnabled}
-              />
+              />}
+
+              {bookingNeedsReview && <p className="booking-alert">{staleQuote && !paymentConcern
+                ? "The payment window has closed. Check the payment record before releasing the hold."
+                : "Check the payment and stay records before confirming this stay or changing availability."}</p>}
+
+              {filing && !attentionFailed && (ownerLabel || canFile(request,context)) && <form action={fileOwnerItem} className="desk-filing-form">
+                <fieldset><legend>Owner filing</legend>
+                  <input type="hidden" name="id" value={request.id}/>
+                  <input type="hidden" name="expected" value={ownerLabel??"inbox"}/>
+                  <input type="hidden" name="view" value={view}/>
+                  <p>{ownerLabel ? "A host marked this item as " + ownerLabel + "." : "Recognize a test or spam request? File it for both hosts."} Filing never cancels a stay, releases dates or sends email.</p>
+                  {ownerLabel ? <button name="filing" value="inbox">Restore to bookings</button> : <>
+                    <button name="filing" value="test">File as test</button> <button name="filing" value="junk">File as junk</button></>}
+                </fieldset></form>}
 
               {request.note && (
                 <blockquote className="owner-booking-note">
@@ -543,7 +522,7 @@ export default async function OwnerBookings({
                   </p>
                 )}
 
-              {request.status === "requested" &&
+              {request.status === "requested" && !filedAway && !bookingNeedsReview &&
                 !airbnbCheckFailed &&
                 stayStatus !== "free" && (
                   <p className="booking-alert">
@@ -553,7 +532,7 @@ export default async function OwnerBookings({
                   </p>
                 )}
 
-              {request.status === "requested" &&
+              {request.status === "requested" && !filedAway && !bookingNeedsReview &&
                 !airbnbCheckFailed &&
                 stayStatus === "free" &&
                 instantEnabled && (
@@ -570,10 +549,10 @@ export default async function OwnerBookings({
                   </section>
                 )}
 
-              {request.status === "requested" &&
+              {request.status === "requested" && !filedAway && !bookingNeedsReview &&
                 !airbnbCheckFailed &&
                 stayStatus === "free" &&
-                !instantEnabled && (
+                manualEnabled && (
                   <section className="owner-booking-action-panel">
                     <div className="owner-booking-action-copy">
                       <span>Step 2</span>
@@ -765,7 +744,7 @@ export default async function OwnerBookings({
                     </p>
                   )}
 
-                  {instantEnabled && request.status === "quoted" && (
+                  {instantEnabled && request.status === "quoted" && quoteOpen && !bookingNeedsReview && (
                     <div className="owner-next-step owner-next-step-ready owner-instant-hold">
                       <span>Awaiting payment</span>
                       <strong>The guest can review their price.</strong>
@@ -774,7 +753,7 @@ export default async function OwnerBookings({
                     </div>
                   )}
 
-                  {!instantEnabled && request.status === "quoted" &&
+                  {manualEnabled && !paymentConcern && request.status === "quoted" &&
                     !quoteOpen && (
                       <div className="owner-next-step owner-next-step-warn">
                         <span>Quote expired</span>
@@ -785,7 +764,7 @@ export default async function OwnerBookings({
                       </div>
                     )}
 
-                  {!instantEnabled && request.status === "quoted" &&
+                  {manualEnabled && !paymentConcern && request.status === "quoted" &&
                     quoteOpen &&
                     airbnbCheckFailed && (
                       <div className="owner-next-step owner-next-step-warn">
@@ -802,7 +781,7 @@ export default async function OwnerBookings({
                       </div>
                     )}
 
-                  {!instantEnabled && request.status === "quoted" &&
+                  {manualEnabled && !paymentConcern && request.status === "quoted" &&
                     quoteOpen &&
                     !airbnbCheckFailed &&
                     stayStatus === "conflict" && (
@@ -819,7 +798,7 @@ export default async function OwnerBookings({
                       </div>
                     )}
 
-                  {!instantEnabled && request.status === "quoted" &&
+                  {manualEnabled && !paymentConcern && request.status === "quoted" &&
                     quoteOpen &&
                     !airbnbCheckFailed &&
                     stayStatus !==
@@ -840,7 +819,7 @@ export default async function OwnerBookings({
                       </div>
                     )}
 
-                  {!instantEnabled && request.status === "quoted" &&
+                  {manualEnabled && !paymentConcern && request.status === "quoted" &&
                     quoteOpen &&
                     !airbnbCheckFailed &&
                     stayStatus ===
@@ -867,20 +846,18 @@ export default async function OwnerBookings({
 
                   {request.status === "checkout" && (
                     <div className="owner-next-step owner-next-step-paying">
-                      <span>{instantEnabled ? "Paying" : "Step 4"}</span>
+                      <span>Checkout</span>
                       <strong>
                         Guest opened payment.
                       </strong>
                       <p>
-                        Keep the dates blocked until
-                        Stripe and PJ resolve this
-                        checkout.
+                        A checkout is not a deposit. Verify the payment before changing the Airbnb calendar.
                       </p>
                     </div>
                   )}
 
                   {request.status ===
-                    "confirmed" && (
+                    "confirmed" && !bookingNeedsReview && (
                     <div className="owner-next-step owner-next-step-confirmed">
                       <span>Confirmed</span>
                       <strong>
@@ -905,8 +882,7 @@ export default async function OwnerBookings({
                       : "—"}
                   </p>
 
-                  {request.status !==
-                    "confirmed" && (
+                  {["quoted","checkout"].includes(request.status) && !paymentConcern && !attentionFailed && mode !== "unknown" && (
                     <form
                       action={releaseQuote}
                       className="owner-release-form"
@@ -932,9 +908,7 @@ export default async function OwnerBookings({
                 <div className="owner-next-step owner-next-step-warn">
                   <strong>Expired hold.</strong>
                   <p>
-                    Check Stripe and any other
-                    reservation before changing the
-                    Airbnb block.
+                    The hold has ended. A paid stay or another reservation may still cover these dates.
                   </p>
                 </div>
               )}
