@@ -2,7 +2,7 @@
    carries the read-only price selection. No guest intake or checkout is sent. */
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { EXTRA_GUEST_NIGHTLY_CENTS, extraGuestTotal, rateNights } from '../lib/kpl-nightly-rates.ts';
+import { EXTRA_GUEST_NIGHTLY_CENTS, INCLUDED_GUESTS } from '../lib/kpl-nightly-rates.ts';
 
 async function main() {
   const base=new URL(process.env.BASE_URL || 'http://127.0.0.1:3000');
@@ -30,18 +30,21 @@ async function main() {
       const guests=page.getByRole('spinbutton',{name:'Guests',exact:true});
       await guests.waitFor();const hint=page.locator('#guest-pricing'),row=page.locator('#stay-guest-fee dd');
       assert.equal(await guests.getAttribute('aria-describedby'),'guest-pricing');
-      assert.ok((await hint.innerText()).includes(money(EXTRA_GUEST_NIGHTLY_CENTS)));
+      assert.ok((await hint.innerText()).includes(`${money(EXTRA_GUEST_NIGHTLY_CENTS)} per night`));
       assert.equal(await hint.locator('output').count(),0);
       assert.equal(await row.count(),0);
       assert.equal(await page.locator('input[name="guest_name"]').count(),0);
       await page.getByRole('button',{name:arrival,exact:true}).click();
       await page.getByRole('button',{name:departure,exact:true}).click();
-      for(const count of [2,3,4,5,8,4,2]){
+      assert.ok((await hint.innerText()).includes(`includes the first ${INCLUDED_GUESTS} guests`));
+      for(const count of [1,2,3,4,5,8,4,2]){
         await guests.fill(String(count));
-        const cents=extraGuestTotal(count,rateNights(arrival,2));
+        const extras=Math.max(0,count-INCLUDED_GUESTS);
+        const cents=extras*2*EXTRA_GUEST_NIGHTLY_CENTS;
         const expected=cents?money(cents):'Included';
         await page.waitForFunction(w=>document.querySelector('#stay-guest-fee dd')?.textContent===w,expected);
         assert.equal(await row.count(),1);
+        assert.equal(await page.locator('#stay-guest-fee dt').innerText(),extras?`${extras} extra guest${extras===1?'':'s'} × 2 nights × ${money(EXTRA_GUEST_NIGHTLY_CENTS)}`:'Additional guests');
       }
       for(const invalid of ['','9','2.5']){
         await guests.fill(invalid);

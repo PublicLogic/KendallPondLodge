@@ -1,23 +1,17 @@
-# Direct booking occupancy pricing
+# Direct booking guest fees
 
-## Current direct rate
+## Current rule for new quotes
 
-On December 3, 2026, Nate set the direct fee at $120 per person above the included party size for each occupied night. Apply it to new quotes. Existing quotes and paid stays keep their saved amounts. Airbnb pricing is separate.
+The nightly rate includes guests 1 and 2. Each guest from 3 through 8 adds $120 per occupied night. The extra-guest charge is (guests above two) × (nights) × $120. The base price is the same for one or two guests. Airbnb pricing is separate.
 
-## December 2026 weeknights
+The same two-person allowance applies to weekends and to the $169 Sunday–Thursday nights from December 1 through December 17, 2026. The December 4 clarification replaces the earlier four-person allowance on these dates for new quotes. Seasonal base rates, pet fees, tax settings and deposit policy are unchanged. Existing quotes and paid stays keep their saved amounts.
 
-The December 2 review sets a $169 direct nightly rate for up to four guests on Sunday through Thursday nights from December 1 through 17, 2026. A fifth through eighth guest adds $120 per person for each of those nights. Friday and Saturday nights and the holiday period beginning December 20 use the regular rates and include two guests. The calculator prices each occupied night individually when a stay crosses a boundary. Previously issued offers keep the amounts the guest received.
+For January 19–21, 2027 the two base nights in the reported example cost $250.20. With four guests and no pets, the two additional guests add 2 × 2 × $120 = $480. At the example property's 11.70% tax and 25% deposit settings, tax is $85.43, the total is $815.63 and the deposit is $203.91. With only two guests and the same dates there is no occupancy surcharge.
 
-The two occupied nights of December 16–18 cost $338 for four people. A fifth guest adds $240, bringing lodging to $578 before tax and any pet fee. The booking page adds the property's configured pet fee and tax, shows the full total and states how much the guest pays at checkout.
+## Booking and checkout
 
-## November 1 decision (superseded for new quotes)
+KPL calculates the guest's preview and the quote submitted to PuddleJumper with the same nightly lodging calculator. The booking page separates the extra-guest charge from base lodging so it appears once in the breakdown. Checkout, emails and receipts use the saved amounts. PuddleJumper also has an independent auto-pricing endpoint for the Lodge.
 
-Owner decision, November 1, 2026: include two guests in the base rate; charge $128.70 per additional guest per night. The November 1 source comment used $143 as an Airbnb comparison. It does not verify current Airbnb settings or the difference between full stay totals. Maximum occupancy remains eight.
+## Previous rules
 
-KPL's server reads the saved request and property settings from PJ, calculates the quote and submits it to the existing quote endpoint. The companion PuddleJumper change applies the same date and occupancy rules to the Lodge's auto-price endpoint. The booking service saves the agreed cent amounts for checkout and receipts.
-
-Extra guest charges are lodging: included in nightly_cents for every night and subject to the configured lodging tax. Fri/Sat adjustments, pets, cleaning, tax and deposit settings continue to come from PJ. Guest display, email and Stripe use the saved PJ quote; no browser-supplied price is accepted. Owner rate comparison uses the same occupancy function.
-
-Previously issued quotes retain their original amounts. Release unpaid underpriced test quotes through Owner Bookings; do not alter a paid booking or an accepted payment in place.
-
-Verification: tests/extra-guest-pricing.test.mjs covers one, two, three, four and eight guests, mixed weekday/weekend nights, pets, disabled/unguarded policies, invalid counts, minimum stay/window, exact deposit rounding and the deposit sent to Stripe. Full core tests and Next build run before release. Existing copy-only tests for removed branding/headlines were removed; payment and availability guard checks remain.
+The November 1 rule charged $128.70 per additional guest per night. On December 2 a special allowance of four was introduced for certain December weeknights. On December 3 the additional guest rate changed to $120 per night. These rules explain historical quotes.

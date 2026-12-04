@@ -181,7 +181,7 @@ test('a visitor can price four guests and a pet before providing contact details
   const { price, stay, client, pending } = pricedFixture(t);
   assert.equal(typeof price, 'function', 'the page needs a read-only price lookup');
   const { offer } = await price(stay);
-  assert.deepEqual([offer.stay_cents, offer.pet_cents, offer.tax_cents, offer.total_cents, offer.deposit_cents], [33800, 5000, 4540, 43340, 10835]);
+  assert.deepEqual([offer.stay_cents, offer.pet_cents, offer.tax_cents, offer.total_cents, offer.deposit_cents], [81800, 5000, 10156, 96956, 24239]);
   assert.equal(client.createRequest.mock.callCount(), 0);
   assert.equal(client.autoPrice.mock.callCount(), 0);
   assert.equal(pending.length, 0);
