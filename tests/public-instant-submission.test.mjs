@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import * as calendar from '../lib/airbnb-ical.mjs';
 import { BookingServiceError, PjBookingClient, publicError } from '../lib/pj-booking-client.mjs';
+import { priceStay } from '../lib/direct-pricing.mjs';
 
 const require = createRequire(import.meta.url);
 const requestId = '10000000-0000-4000-8000-000000000001';
@@ -38,12 +39,15 @@ function fixture(t) {
     sendQuote: t.mock.fn(async () => {}),
   };
   const airbnb = { ...calendar, fetchAirbnbIcs: t.mock.fn(async () => 'BEGIN:VCALENDAR\nEND:VCALENDAR') };
+  const checkoutUrl = 'https://checkout.stripe.com/c/pay/fixture';
+  const stripe = t.mock.fn(async () => ({ id: 'cs_test_fixture00001', url: checkoutUrl }));
   const imports = {
+    'next/link': { default: 'a' },
     'next/navigation': { redirect(path) { throw new Error(path); } },
     'next/server': { after },
-    '@/lib/booking-db': { bookingClient: () => client, directBookingEnabled: () => true, BookingServiceError, publicError },
+    '@/lib/booking-db': { bookingClient: () => client, directBookingEnabled: () => true, paymentConfigured: () => true, BookingServiceError, publicError },
     '@/lib/airbnb-ical.mjs': airbnb,
-    '@/lib/booking-stripe': {},
+    '@/lib/booking-stripe': { stripeRequest: stripe },
     './book.module.css': { default: {} },
     './StayRequestForm': { StayRequestForm: () => 'Direct booking form' },
   };
@@ -58,7 +62,7 @@ function fixture(t) {
     guest_name: 'Test Guest', guest_email: 'guest@example.test', consent: 'yes', request_key: requestKey,
   })) form.set(key, value);
   return {
-    client, airbnb, after, pending, form,
+    client, airbnb, after, pending, form, stripe, checkoutUrl, price: imports['./actions'].getStayPrice,
     submit: () => imports['./actions'].requestStay(form),
     render: async status => renderToStaticMarkup(await page({ searchParams: Promise.resolve({ status }) })),
   };
@@ -158,4 +162,76 @@ test('overlapping confirmed stays keep their date-specific error and never creat
   await assert.rejects(submit, { message: '/book?status=overlapping_active_stay' });
   assert.equal(client.createRequest.mock.callCount(), 0);
   assert.equal(pending.length, 0);
+});
+
+const rates = { ...active, base_nightly_cents: 12510, weekend_nightly_cents: 20519, cleaning_cents: 0,
+  pet_fee_cents: 5000, pet_fee_mode: 'per_stay', tax_basis_points: 1170, taxable_fees: true, deposit_percent: 25,
+  min_nights: 2, booking_window_days: 730, hold_minutes: 120, cancellation_terms: 'Cancellation terms.', balance_terms: 'Balance on arrival.' };
+
+function pricedFixture(t) {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-02T16:00:00Z') });
+  const f = fixture(t);
+  f.client.instantSettings.mock.mockImplementation(async () => rates);
+  const stay = { check_in: '2026-12-16', check_out: '2026-12-18', guests: 4, pets: 1 };
+  for (const [k,v] of Object.entries(stay)) f.form.set(k,String(v));
+  return { ...f, stay };
+}
+
+test('a visitor can price four guests and a pet before providing contact details or creating an intake', async t => {
+  const { price, stay, client, pending } = pricedFixture(t);
+  assert.equal(typeof price, 'function', 'the page needs a read-only price lookup');
+  const { offer } = await price(stay);
+  assert.deepEqual([offer.stay_cents, offer.pet_cents, offer.tax_cents, offer.total_cents, offer.deposit_cents], [33800, 5000, 4540, 43340, 10835]);
+  assert.equal(client.createRequest.mock.callCount(), 0);
+  assert.equal(client.autoPrice.mock.callCount(), 0);
+  assert.equal(pending.length, 0);
+});
+
+async function reviewedStay(t) {
+  const f = pricedFixture(t);
+  const previous = process.env.KPL_BOOKING_ORIGIN;
+  process.env.KPL_BOOKING_ORIGIN = 'https://lodge.example.test';
+  t.after(() => {
+    if (previous === undefined) delete process.env.KPL_BOOKING_ORIGIN;
+    else process.env.KPL_BOOKING_ORIGIN = previous;
+  });
+  const { offer } = await f.price(f.stay);
+  f.form.set('intent', 'reserve');
+  f.form.set('price_version', offer.version);
+  f.form.set('accepted', 'yes');
+  const saved = { ...f.stay, ...priceStay(f.stay, rates), id: requestId, quote_token: quoteToken,
+    guest_email: f.form.get('guest_email'), status: 'quoted' };
+  f.client.findQuote = t.mock.fn(async () => saved);
+  f.client.beginCheckout = t.mock.fn(async () => ({ ...saved, status: 'checkout', checkout_started_at: new Date().toISOString() }));
+  f.client.attachCheckout = t.mock.fn(async () => ({ ok: true }));
+  return { ...f, saved, offer };
+}
+
+test('reserve opens checkout for the reviewed deposit without first sending a quote email', async t => {
+  const { submit, stripe, checkoutUrl, client, offer, pending } = await reviewedStay(t);
+  assert.deepEqual(await submit(), { received: true, instant_path: checkoutUrl });
+  const [path, fields, key] = stripe.mock.calls[0].arguments;
+  assert.equal(path, 'checkout/sessions');
+  assert.equal(Number(fields.get('line_items[0][price_data][unit_amount]')), offer.deposit_cents);
+  assert.equal(fields.get('payment_intent_data[receipt_email]'), 'guest@example.test');
+  assert.equal(key, 'kpl-deposit-' + requestId);
+  assert.equal(client.createRequest.mock.calls[0].arguments[0].request_key, requestKey);
+  assert.equal(pending.length, 0);
+});
+
+test('a changed deposit or cancellation policy returns the visitor to review before Stripe opens', async t => {
+  const { submit, stripe, client, saved } = await reviewedStay(t);
+  for (const changed of [{ deposit_cents: saved.deposit_cents + 1 }, { cancellation_terms: 'Revised cancellation terms.' }]) {
+    client.findQuote.mock.mockImplementation(async () => ({ ...saved, ...changed }));
+    assert.deepEqual(await submit(), { received: true, instant_path: '/book/quote/' + quoteToken + '?payment=price_changed' });
+  }
+  assert.equal(client.beginCheckout.mock.callCount(), 0);
+  assert.equal(stripe.mock.callCount(), 0);
+});
+
+test('overlapping dates cannot be priced or create an intake', async t => {
+  const { price, stay, client } = pricedFixture(t);
+  client.list.mock.mockImplementation(async () => [{ ...stay, status: 'checkout' }]);
+  assert.match((await price(stay)).message, /no longer available/);
+  assert.equal(client.createRequest.mock.callCount(), 0);
 });

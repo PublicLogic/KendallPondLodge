@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 
 import {
   bookingClient,
   directBookingEnabled,
-  publicError,
+  publicError, paymentConfigured,
   type Booking,
 } from '@/lib/booking-db';
 
@@ -18,7 +19,7 @@ import {
 } from '@/lib/booking.mjs';
 import { instantBookingAvailable } from '@/lib/direct-pricing.mjs';
 
-import { requestStay } from './actions';
+import { getStayPrice, requestStay } from './actions';
 import { StayRequestForm } from './StayRequestForm';
 import styles from './book.module.css';
 
@@ -46,7 +47,7 @@ export default async function BookPage({
 }) {
   const { status } = await searchParams;
 
-  const enabled = directBookingEnabled();
+  const enabled = directBookingEnabled() && paymentConfigured();
   let instant = false;
   if (enabled) {
     try {
@@ -110,11 +111,12 @@ export default async function BookPage({
           <h1 id="booking-title">Book your stay</h1>
           <p className={styles.lede}>
             {readyToBook
-              ? "Choose your dates and guests. You’ll see the total before paying."
+              ? "Choose your dates, guests and pets to see the full price and the deposit due today."
               : "Airbnb has the Lodge’s calendar, prices and checkout."}
           </p>
 
           <p className={styles.hostNote}>The Lodge at Kendall Pond<br />3 bedrooms · 2 baths · Up to 8 guests<br />Hosted by Nate &amp; Allie</p>
+          <div className={styles.related}><Link href="/ask">Ask Nate &amp; Allie a question</Link></div>
         </div>
 
         <section className={"booking-panel booking-panel-direct " + styles.panel} aria-labelledby="booking-form-heading">
@@ -155,7 +157,7 @@ export default async function BookPage({
               action={requestStay}
               availabilityReady={availabilityReady}
               initialError={status ? publicError(status) : undefined}
-              instant={instant}
+              priceAction={getStayPrice}
               today={today}
               unavailableDates={[...unavailable].sort()}
             />

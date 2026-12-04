@@ -1,3 +1,4 @@
+import { propertyToday } from '@/lib/booking.mjs';
 import { bookingClient } from '@/lib/booking-db';
 import { buildDirectBookingCalendar } from '@/lib/direct-calendar.mjs';
 
@@ -8,8 +9,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
   const { token } = await params;
   if (!configured || token !== configured + '.ics') return new Response('Not found', { status: 404 });
   try {
-    const bookings = await bookingClient().list(100);
-    return new Response(buildDirectBookingCalendar(bookings), {
+    const now = new Date();
+    const bookings = await bookingClient().paidCalendar(propertyToday(now));
+    return new Response(buildDirectBookingCalendar(bookings, now), {
       status: 200,
       headers: {
         'content-type': 'text/calendar; charset=utf-8',

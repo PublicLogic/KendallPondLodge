@@ -6,6 +6,7 @@ import {
   paymentConfigured,
 } from '@/lib/booking-db';
 import { requireKplOwner } from '@/lib/require-kpl-owner';
+import { propertyToday } from '@/lib/kpl-booking-core.mjs';
 import { airbnbCalendarConfigured } from '@/lib/airbnb-ical.mjs';
 import { CalendarSyncControl } from './CalendarSyncControl';
 import { DirectRateCheck } from './DirectRateCheck';
@@ -295,7 +296,7 @@ export default async function BookingSettings({
             <strong>Airbnb import calendar</strong>
             <p>
               {importCalendarReady
-                ? 'Ready to connect in Airbnb. Checkout and confirmed direct stays publish without guest details.'
+                ? 'Connect this feed to Airbnb. It shares the nights of a confirmed stay once its deposit is paid. Airbnb refreshes on its own schedule.'
                 : 'Create the private outbound calendar token before connecting Airbnb.'}
             </p>
             {importCalendarReady && <code className="owner-calendar-url">{importCalendarUrl}</code>}
@@ -311,7 +312,7 @@ export default async function BookingSettings({
             <strong>Pricing policy</strong>
             <p>
               {instantSettings?.enabled
-                ? 'PJ prices eligible stays automatically. Inventory locks only when the guest starts checkout.'
+                ? 'Guests see their price before checkout. While one guest pays, those nights are held on the Lodge site. Airbnb receives them after the deposit clears.'
                 : instantSettings
                   ? 'Save the property policy below, then enable instant booking when the terms are ready.'
                   : 'PJ backend update is still required. The current request flow remains safe until it is deployed.'}
@@ -354,7 +355,7 @@ export default async function BookingSettings({
           </form>
         )}
         {instantSettings?.configured && (
-          <DirectRateCheck pricing={{
+          <DirectRateCheck today={propertyToday()} pricing={{
             base_nightly_cents: instantSettings.base_nightly_cents ?? 0,
             weekend_nightly_cents: instantSettings.weekend_nightly_cents ?? 0,
             cleaning_cents: instantSettings.cleaning_cents ?? 0,

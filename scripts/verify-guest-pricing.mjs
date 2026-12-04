@@ -2,6 +2,7 @@
    BASE_URL and CHECK_IN select the rehearsal and arrival. No form is submitted. */
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { extraGuestTotal, rateNights } from '../lib/kpl-nightly-rates.ts';
 
 async function main() {
   const base = new URL(process.env.BASE_URL || 'http://127.0.0.1:3000');
@@ -25,13 +26,15 @@ async function main() {
       assert.equal(await guests.getAttribute('aria-describedby'), 'guest-pricing');
       assert.match(await hint.innerText(), /\$128\.70 per night/);
       assert.equal(await amount.innerText(), '');
-      assert.ok(await hint.evaluate(el => Boolean(el.compareDocumentPosition(document.querySelector('input[name="guest_name"]')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+      assert.equal(await page.locator('input[name="guest_name"]').count(), 0, 'browsing does not require contact details');
 
       await page.getByRole('button', { name: arrival, exact: true }).click();
       await page.getByRole('button', { name: checkout, exact: true }).click();
       assert.match(await amount.innerText(), /\$0\.00/);
-      for (const [count, expected] of [['3', '$257.40'], ['8', '$1,544.40']]) {
-        await guests.fill(count);
+      for (const count of [3, 4, 5, 8]) {
+        const expected = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'})
+          .format(extraGuestTotal(count, rateNights(arrival, 2)) / 100);
+        await guests.fill(String(count));
         const text = await amount.innerText();
         assert.ok(text.includes(expected), text);
         assert.match(text, /before tax/);

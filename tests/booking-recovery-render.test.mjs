@@ -27,6 +27,7 @@ const quote = {
 async function renderQuote(overrides = {}, payment = '') {
   const imports = {
     'next/link': { default: 'a' },
+    './PaymentStatusRefresh': { PaymentStatusRefresh: () => 'Check payment status' },
     'next/navigation': { notFound: () => { throw new Error('not_found'); } },
     '@/lib/booking-db': {
       findQuote: async () => ({ ...quote, ...overrides }),

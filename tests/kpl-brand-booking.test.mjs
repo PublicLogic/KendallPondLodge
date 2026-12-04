@@ -50,7 +50,7 @@ test("Calendar-first booking keeps live guards, accurate fallback and Stripe pat
   assert.match(book, /!bookable \? \(/);
   assert.match(book, /!availabilityReady \? \(/);
   assert.match(book, /action=\{requestStay\}/);
-  assert.match(book, /instant=\{instant\}/);
+  assert.match(book, /priceAction=\{getStayPrice\}/);
   assert.match(book, /unavailableDates=\{\[\.\.\.unavailable\]\.sort\(\)\}/);
   assert.match(book, /<StayRequestForm/);
   assert.match(book, /href=\{airbnb\}/);
