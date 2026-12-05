@@ -84,3 +84,11 @@ export function priceLodging(checkIn: string, nights: number, guests: number,
   const label = onCard ? 'Nightly rate adjustment' : 'Weekend rate adjustment';
   return { total, nightly, adjustment, label: adjustment ? label : '' };
 }
+
+// Lowest direct nightly rate (two guests, before tax) for any night from today on.
+export function lowestUpcomingNightlyCents(today: string) {
+  const prices: number[] = [];
+  if (today < DECEMBER_RATE.endsBefore) prices.push(DECEMBER_RATE.nightlyCents);
+  for (const [, end, weekday, weekend] of card) if (end >= today) prices.push(weekday, weekend);
+  return prices.length ? Math.min(...prices) : null;
+}

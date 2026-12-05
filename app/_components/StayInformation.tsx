@@ -20,9 +20,9 @@ export function SleepPlan() {
 export function BookingSteps({ enabled = true, instant = false }: { enabled?: boolean; instant?: boolean }) {
   const steps = instant
     ? [
-        { title: 'Choose your dates', body: 'Choose your check-in and checkout dates. We check availability before showing your price.' },
-        { title: 'Review the full price', body: 'You’ll see the full total, fees, and terms before deciding.' },
-        { title: 'Pay to confirm', body: 'Finish securely through Stripe. Your stay is confirmed after payment is verified.' },
+        { title: 'Choose your dates', body: 'Pick your check-in and checkout dates. We check availability first, so you only see prices for open nights.' },
+        { title: 'Review the full price', body: 'You’ll see the whole total, any fees and the terms before you decide.' },
+        { title: 'Pay to confirm', body: 'Pay through Stripe. Your stay is confirmed once the payment goes through.' },
       ]
     : stay.bookingSteps;
 
@@ -50,9 +50,8 @@ export function StayFAQ({ contactHref }: { contactHref: string }) {
   return (
     <section className="stay-info-section stay-faq-section" id="before-you-book" aria-labelledby="stay-faq-title">
       <div className="stay-section-heading">
-        <p className="showcase-eyebrow">A few things worth knowing</p>
-        <h2 id="stay-faq-title">Before you pack.</h2>
-        <p>The practical details, without a trip through the fine print.</p>
+        <p className="showcase-eyebrow">Common questions</p>
+        <h2 id="stay-faq-title">Before you book.</h2>
       </div>
       <div className="stay-faq-list">
         {stay.faq.map((item) => (
@@ -62,7 +61,7 @@ export function StayFAQ({ contactHref }: { contactHref: string }) {
           </details>
         ))}
       </div>
-      <p className="stay-question-link">Something specific? <a href={contactHref}>Ask Nate &amp; Allie</a> before you book.</p>
+      <p className="stay-question-link">Something we didn’t cover? <a href={contactHref}>Ask Nate &amp; Allie</a>.</p>
     </section>
   );
 }
@@ -74,7 +73,7 @@ export function GuestReviewEvidence() {
       <div className="stay-review-evidence">
         <div>
           <p><strong>{review.rating}<span aria-hidden="true"> / 5</span></strong> <span>average from {review.count} public Airbnb reviews</span> <span className="stay-review-five-star">· {review.fiveStarCount} five-star reviews</span></p>
-          <small>Based on a guest-review export dated <time dateTime={review.checkedOn}>{review.checkedLabel}</time>. Most recent published review: <time dateTime={review.latestReviewOn}>October 27</time>. Airbnb&apos;s displayed rating may differ.</small>
+          <small>From our Airbnb reviews as of <time dateTime={review.checkedOn}>{review.checkedLabel}</time>. Latest review <time dateTime={review.latestReviewOn}>October 27</time>.</small>
         </div>
         <a href={review.url} target="_blank" rel="noopener noreferrer">Read all reviews on Airbnb <span aria-hidden="true">↗</span></a>
       </div>

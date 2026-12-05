@@ -506,7 +506,7 @@ export function StayRequestForm({
           />
         </div>
 
-        {lastArrival && <p>Choose an arrival through {formatSelectedDate(lastArrival)}. Summer and holiday stays usually require three nights.</p>}
+        {lastArrival && <p>Choose an arrival through {formatSelectedDate(lastArrival)}. Some dates, including summer and holidays, have a three-night minimum.</p>}
         <div className="stay-calendar-key">
           <span>
             <i className="stay-key-open" />

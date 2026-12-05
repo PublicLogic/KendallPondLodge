@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { InfoCard, Notice, SectionHeading } from "@/app/_components/Content";
 import { PhotoCard } from "@/app/_components/PhotoCard";
 
-export const metadata: Metadata = { title: "Outside", description: "Hot tub, fire pit, pool, and outdoor-area guidance." };
+export const metadata: Metadata = { title: "Outside", description: "Hot tub, fire pit and outdoor-area guidance." };
 
 export default function OutsidePage() {
   return (
@@ -27,7 +27,6 @@ export default function OutsidePage() {
           <PhotoCard src="/images/kpl/2026-10-28/kendall-pond-lodge-summer-lawn-premium.webp" alt="The Lodge, stone firepit, lawn and shoreline lounge chair in summer" title="Shoreline fire pit" note="Extinguish every fire fully" wide />
           <div className="stacked-cards">
             <InfoCard title="Fire pit"><p>Use it only when conditions and local rules allow. Keep water nearby, supervise continuously, and extinguish fully. Fireworks are not permitted.</p></InfoCard>
-            <InfoCard id="pool" title="Pool"><p>Use it only when available for your stay. No diving, glass, or unsupervised children. Follow all posted instructions.</p></InfoCard>
             <InfoCard title="Neighbors"><p>Sound carries across water. Keep gatherings within the registered guest count and follow the quiet hours in your booking rules.</p></InfoCard>
           </div>
         </div>

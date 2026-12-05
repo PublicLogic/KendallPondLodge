@@ -3,7 +3,7 @@ import Shopfront from "./Shopfront";
 import styles from "./mercantile.module.css";
 
 export const metadata: Metadata = {
-  title: "KPL Shelf Shop | The Lodge at Kendall Pond",
+  title: { absolute: "KPL Shelf Shop | The Lodge at Kendall Pond" },
   description: "Firewood, handmade keepsakes and snacks for pickup during your stay at Kendall Pond.",
   alternates: { canonical: "/store" },
 };

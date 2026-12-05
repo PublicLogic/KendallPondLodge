@@ -16,7 +16,7 @@ export function HouseGuide({ privateGuide = false }: { privateGuide?: boolean })
           <InfoCard title="Wi-Fi & television"><p>{privateGuide ? 'Use the network and password above. Choose a compatible TV from your app to cast.' : 'Use the current network and television instructions provided privately with your stay.'} Sign out of personal streaming accounts before checkout.</p></InfoCard>
           <InfoCard title="Heating & cooling"><p>Keep doors and windows closed while heating or cooling is running. If the house will not reach a comfortable temperature, message the hosts rather than forcing a control.</p></InfoCard>
           <InfoCard title="Kitchen & water"><p>Use appliances as intended. Stop if something feels loose, blocked, damaged, unusually hot, or smells wrong. Report leaks immediately.</p></InfoCard>
-          <InfoCard id="children-pets" title="Children & pets"><p>The pond, dock, pool, hot tub, fire pit, stairs, and road require active adult supervision. Follow the pet terms included with the reservation.</p></InfoCard>
+          <InfoCard id="children-pets" title="Children & pets"><p>The pond, dock, hot tub, fire pit, stairs, and road require active adult supervision. Follow the pet terms included with the reservation.</p></InfoCard>
         </div>
         <Notice><strong>Something is not responding?</strong> Do not force a valve, cap, control, breaker, door, appliance, or entertainment device. Message the hosts with a short description and photo when useful.</Notice>
       </section>

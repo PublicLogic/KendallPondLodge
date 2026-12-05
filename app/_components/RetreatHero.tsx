@@ -63,7 +63,7 @@ export function RetreatHero({ directEnabled, airbnbHref, scenes }: Props) {
               ) : (
                 <a className={styles.primary} href={airbnbHref} target="_blank" rel="noopener noreferrer">{action}<span className={styles.srOnly}> on Airbnb</span></a>
               )}
-              <Link className={styles.secondary} href="/photos">Explore the Lodge <span aria-hidden="true">→</span></Link>
+              <Link className={styles.secondary} href="/photos">See the photos <span aria-hidden="true">→</span></Link>
             </div>
           </div>
         </div>
