@@ -19,7 +19,7 @@ export function SiteHeader() {
         </div>
       </header>
       <div className="privacy-strip">
-        Private Guidebook · stay-specific codes, confirmed times, and contact details remain in the booking message.
+        Private Guidebook · door codes, your confirmed times and our contact details are in your booking message, not here.
       </div>
     </>
   );

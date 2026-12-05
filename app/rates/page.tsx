@@ -5,6 +5,11 @@ import { lodgePhoto } from "@/app/_data/lodge-photos";
 import { Icon } from "@/app/_components/Icons";
 import { BookingSteps, StayFAQ } from "@/app/_components/StayInformation";
 import { directBookingEnabled, hostContactHref } from "@/lib/booking-db";
+import { propertyToday } from "@/lib/booking.mjs";
+import { EXTRA_GUEST_NIGHTLY_CENTS, INCLUDED_GUESTS, lowestUpcomingNightlyCents } from "@/lib/kpl-nightly-rates";
+
+export const revalidate = 3600;
+const dollars = (cents: number) => "$" + (cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 });
 
 const airbnb =
   process.env.NEXT_PUBLIC_KPL_BOOKING_URL?.trim() ||
@@ -19,14 +24,18 @@ export const metadata: Metadata = {
 
 export default function RatesPage() {
   const directEnabled = directBookingEnabled();
+  const lowest = lowestUpcomingNightlyCents(propertyToday());
+  const rateLine = (lowest ? "Direct rates start at " + dollars(lowest) + " a night. " : "")
+    + "The nightly rate covers " + INCLUDED_GUESTS + " guests, each extra guest is " + dollars(EXTRA_GUEST_NIGHTLY_CENTS)
+    + " a night, and cleaning is included. Some dates have a two- or three-night minimum.";
 
   return (
     <main id="main-content">
       <PageHero
         eyebrow="Dates & pricing"
-        title="Find your nights."
+        title="Rates and dates."
         intro={directEnabled
-          ? "See available dates and the full price before deciding. You can also book on Airbnb if you prefer."
+          ? rateLine + " You can also book on Airbnb."
           : "Direct requests are temporarily closed. Check availability and pricing on Airbnb."}
         image={lodgePhoto(31).src}
         imageAlt={lodgePhoto(31).alt}
@@ -45,9 +54,9 @@ export default function RatesPage() {
         <div className="booking-cta-panel">
           <div>
             <p className="eyebrow">Reservations</p>
-            <h2>{directEnabled ? "Your stay starts with the dates." : "Reserve through Airbnb."}</h2>
+            <h2>{directEnabled ? "See your exact total." : "Reserve through Airbnb."}</h2>
             <p>{directEnabled
-              ? "Check the dates and total here, or book through Airbnb if you prefer."
+              ? "Pick your dates to see the full price with tax, the deposit and the cancellation terms. Checking a price is not a reservation and doesn’t charge you."
               : "Our Airbnb listing has current availability and checkout details."}</p>
           </div>
           <div>

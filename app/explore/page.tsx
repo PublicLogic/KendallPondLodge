@@ -43,8 +43,8 @@ export default async function ExplorePage() {
           </p>
           <nav className={styles.openingNav} aria-label="Explore this guide">
             <a href="#local-picks">Map &amp; places</a>
-            <a href="#weekend-plans">Local makers</a>
-            <a href="#gatherings">Plan a gathering</a>
+            <a href="#weekend-plans">Made here</a>
+            <a href="#gatherings">Gatherings</a>
             <a href="#train">Train</a>
             <a href="#city-events">Events</a>
           </nav>
@@ -84,7 +84,7 @@ export default async function ExplorePage() {
           <div className={styles.chamberIntro}>
 
             <h2 id="chamber-title">Around Greater Gardner</h2>
-            <p className={styles.chamberNote}>These are Chamber listings.</p>
+            <p className={styles.chamberNote}>These links go to the Greater Gardner Chamber of Commerce&apos;s own listings.</p>
            </div>
           <div className={styles.chamberLinks}>
             <a href={localResourceLinks.chamberEvents} target="_blank" rel="noopener noreferrer">
@@ -110,7 +110,7 @@ export default async function ExplorePage() {
           <h2 id="back-title">Bring your people to Gardner.</h2>
           <p>Planning a reunion, wedding weekend or retreat? Stay at <Link href="/lodge">the lodge</Link> and ask us for an introduction to a restaurant, local business or function hall.</p>
           <p>The <a href="https://www.gardnerpacc.com/">Gardner PACC</a> has a banquet hall on Kendall Pond and a pavilion for seasonal outings.</p>
-          <p>For larger events, our team at PublicLogic can help contact venues, build a schedule and coordinate the day. Tell us your dates and approximate headcount.</p>
+          <p>For something bigger, we can help you reach venues, build a schedule and keep the day on track. Send us your dates and a rough headcount.</p>
           <div className={styles.backLinks}>
             <a href="mailto:info@publiclogic.org?subject=Kendall%20Pond%20event%20inquiry">Ask Nate &amp; Allie about your gathering →</a>
             <a href="https://www.visitnorthcentral.com/meetings-events/">Browse the regional venue guide ↗</a>

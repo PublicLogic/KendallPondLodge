@@ -121,8 +121,7 @@ export default function GroundsPage() {
           </div>
           <p>
             The lawn runs down to the Lodge's private dock, with places to
-            sit and look out over Kendall Pond. It's close enough to wander
-            down whenever you feel like it.
+            sit and look out over Kendall Pond.
           </p>
         </div>
         <div className={styles.shorelineGrid}>
@@ -136,7 +135,7 @@ export default function GroundsPage() {
           <Photograph
             photo={photos.dock}
             caption="The private dock"
-            detail="Seasonal use · weather permitting"
+            detail="In season"
             sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1320px) 36vw, 475px"
           />
         </div>
@@ -193,8 +192,8 @@ export default function GroundsPage() {
             <h2 id="firepit-title">There's a firepit<br />by the shore.</h2>
           </div>
           <p>
-            A few chairs surround the stone firepit near the shoreline.
-            It&apos;s a short walk back across the lawn to the house.
+            Chairs sit around a stone firepit near the shore. If you run low on
+            wood, extra bundles are on the <Link href="/store#firewood">Lodge shelf</Link>.
           </p>
         </div>
         <div className={styles.firepitGrid}>
@@ -218,9 +217,9 @@ export default function GroundsPage() {
             <p className={styles.eyebrow}>Before you head outside</p>
             <h2 id="conditions-title">Waterfront<br />basics.</h2>
             <p>
-              The pond changes with the season, and so does what you can
-              use on it. If a particular outdoor amenity matters to your
-              plans, check with us before you book.
+              What you can use on the pond changes with the season. If
+              something out here matters to your trip, ask us before you
+              book.
             </p>
           </div>
           <dl className={styles.conditionsList}>
@@ -247,7 +246,7 @@ export default function GroundsPage() {
         <div className={styles.closeInner}>
           <div>
             <p className={styles.eyebrow}>See you at the pond</p>
-            <h2 id="waterfront-book-title">Come stay<br />by the water.</h2>
+            <h2 id="waterfront-book-title">Pick your<br />nights.</h2>
             <p>
               Check your dates and review the full price and terms before
               you decide.

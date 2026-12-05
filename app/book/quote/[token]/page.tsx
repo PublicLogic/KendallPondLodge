@@ -93,7 +93,7 @@ export default async function QuotePage({ params, searchParams }: {
           <div><dt>{state === 'confirmed' ? 'Remaining balance' : 'Pay later'}</dt><dd>{usd(total - deposit)}</dd></div>
         </dl>
         <p className="booking-fine">The stay price covers all {quote.guests} guests. {state === 'confirmed' ? 'Your deposit is included in the total above.' : 'The balance is due under the terms shown.'}</p>
-        {!price.matches_total && <p className="booking-alert" role="alert">The price breakdown needs host review. Please do not pay until the total is corrected.</p>}
+        {!price.matches_total && <p className="booking-alert" role="alert">We need to fix the price on this quote. Please don’t pay until we send a corrected total.</p>}
       </section>
       <section className="booking-panel"><h2>Booking details</h2>
         <h3>Cancellation and refunds</h3><p className="booking-terms">{quote.cancellation_terms}</p>
