@@ -73,7 +73,7 @@ export function GuestReviewEvidence() {
       <div className="stay-review-evidence">
         <div>
           <p><strong>{review.rating}<span aria-hidden="true"> / 5</span></strong> <span>average from {review.count} public Airbnb reviews</span> <span className="stay-review-five-star">· {review.fiveStarCount} five-star reviews</span></p>
-          <small>From our Airbnb reviews as of <time dateTime={review.checkedOn}>{review.checkedLabel}</time>. Latest review <time dateTime={review.latestReviewOn}>October 27</time>.</small>
+          <small>From our Airbnb reviews as of <time dateTime={review.checkedOn}>{review.checkedLabel}</time>. Latest review <time dateTime={review.latestReviewOn}>{review.latestReviewLabel}</time>.</small>
         </div>
         <a href={review.url} target="_blank" rel="noopener noreferrer">Read all reviews on Airbnb <span aria-hidden="true">↗</span></a>
       </div>
