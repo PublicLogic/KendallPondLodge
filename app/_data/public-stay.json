@@ -31,16 +31,23 @@
   ],
   "sleepingNote": "No more than eight overnight guests. The sleeper sofa is extra sleeping space, not a fourth bedroom. Set up the beds however suits your group.",
   "reviewSnapshot": {
-    "rating": "4.84",
-    "count": 32,
-    "fiveStarCount": 27,
-    "checkedOn": "2026-11-01",
-    "checkedLabel": "November 1, 2026",
-    "latestReviewOn": "2026-10-27",
+    "rating": "4.85",
+    "count": 41,
+    "fiveStarCount": 35,
+    "checkedOn": "2026-12-06",
+    "checkedLabel": "December 6, 2026",
+    "latestReviewOn": "2026-12-06",
+    "latestReviewLabel": "December 6",
     "url": "https://www.airbnb.com/rooms/1667597913565948713#reviews",
     "excerpts": [
       {
-        "quote": "The house is gorgeous, impeccably clean, and kept in fantastic shape.",
+        "quote": "…we really enjoyed the location & the view of the lake. … The hot tub was also very enjoyable.",
+        "publishedOn": "2026-11-19",
+        "publishedLabel": "November 2026",
+        "rating": 5
+      },
+      {
+        "quote": "Staying at Nate's place was a dream! … The house is gorgeous, impeccably clean, and kept in fantastic shape.",
         "publishedOn": "2026-10-23",
         "publishedLabel": "October 2026",
         "rating": 5
@@ -52,9 +59,21 @@
         "rating": 5
       },
       {
-        "quote": "Beautiful location! My family had a great time on the water, enjoying the paddle board and kayak particularly!",
-        "publishedOn": "2026-08-05",
+        "quote": "…particularly loved being able to kayak every nook of Kendall Pond and enjoying the fire pit while watching the lights twinkle on the water. What a special place!",
+        "publishedOn": "2026-08-25",
         "publishedLabel": "August 2026",
+        "rating": 5
+      },
+      {
+        "quote": "The home was exactly what we needed for a family birthday celebration. … It was clean, spacious, and very comfortable, with plenty of room for everyone to gather indoors and outdoors.",
+        "publishedOn": "2026-07-19",
+        "publishedLabel": "July 2026",
+        "rating": 5
+      },
+      {
+        "quote": "I’ve been looking for a spot like this for a while! Private home with private water access! … The view from the tub is perfect.",
+        "publishedOn": "2026-07-17",
+        "publishedLabel": "July 2026",
         "rating": 5
       }
     ]
