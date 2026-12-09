@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ownerWindowDays } from '@/lib/direct-pricing.mjs';
 import {
   bookingClient,
   bookingConfigured,
@@ -6,6 +7,7 @@ import {
   paymentConfigured,
 } from '@/lib/booking-db';
 import { requireKplOwner } from '@/lib/require-kpl-owner';
+import { propertyToday } from '@/lib/kpl-booking-core.mjs';
 import { airbnbCalendarConfigured } from '@/lib/airbnb-ical.mjs';
 import { CalendarSyncControl } from './CalendarSyncControl';
 import { DirectRateCheck } from './DirectRateCheck';
@@ -80,6 +82,7 @@ export default async function BookingSettings({
     deposit_percent?: number;
     min_nights?: number;
     booking_window_days?: number;
+    updated_at?: string | null;
     hold_minutes?: number;
     cancellation_terms?: string;
     balance_terms?: string;
@@ -295,7 +298,7 @@ export default async function BookingSettings({
             <strong>Airbnb import calendar</strong>
             <p>
               {importCalendarReady
-                ? 'Ready to connect in Airbnb. Checkout and confirmed direct stays publish without guest details.'
+                ? 'Connect this feed to Airbnb. It shares the nights of a confirmed stay once its deposit is paid. Airbnb refreshes on its own schedule.'
                 : 'Create the private outbound calendar token before connecting Airbnb.'}
             </p>
             {importCalendarReady && <code className="owner-calendar-url">{importCalendarUrl}</code>}
@@ -311,7 +314,7 @@ export default async function BookingSettings({
             <strong>Pricing policy</strong>
             <p>
               {instantSettings?.enabled
-                ? 'PJ prices eligible stays automatically. Inventory locks only when the guest starts checkout.'
+                ? 'Guests see their price before checkout. While one guest pays, those nights are held on the Lodge site. Airbnb receives them after the deposit clears.'
                 : instantSettings
                   ? 'Save the property policy below, then enable instant booking when the terms are ready.'
                   : 'PJ backend update is still required. The current request flow remains safe until it is deployed.'}
@@ -325,8 +328,8 @@ export default async function BookingSettings({
         {instantSettings && (
           <form action={saveInstantBookingPolicy} className="booking-form owner-instant-policy-form">
             <div className="booking-fields">
-              <label>Base nightly <input name="base_nightly" type="number" min="0.01" step="0.01" required defaultValue={instantSettings.configured ? ((instantSettings.base_nightly_cents ?? 0) / 100).toFixed(2) : ''} /></label>
-              <label>Fri / Sat nightly <input name="weekend_nightly" type="number" min="0.01" step="0.01" required defaultValue={instantSettings.configured ? ((instantSettings.weekend_nightly_cents ?? 0) / 100).toFixed(2) : ''} /></label>
+              <label>Fallback base nightly <input name="base_nightly" type="number" min="0.01" step="0.01" required defaultValue={instantSettings.configured ? ((instantSettings.base_nightly_cents ?? 0) / 100).toFixed(2) : ''} /></label>
+              <label>Fallback Fri / Sat nightly <input name="weekend_nightly" type="number" min="0.01" step="0.01" required defaultValue={instantSettings.configured ? ((instantSettings.weekend_nightly_cents ?? 0) / 100).toFixed(2) : ''} /></label>
               <label>Cleaning inside stay total · set $0 if nightly already covers it <input name="cleaning" type="number" min="0" step="0.01" required defaultValue={instantSettings.configured ? ((instantSettings.cleaning_cents ?? 0) / 100).toFixed(2) : ''} /></label>
               <label>Pet fee <input name="pet_fee" type="number" min="0" step="0.01" required defaultValue={instantSettings.configured ? ((instantSettings.pet_fee_cents ?? 0) / 100).toFixed(2) : ''} /></label>
               <label>Pet fee applies
@@ -338,9 +341,10 @@ export default async function BookingSettings({
               <label>Tax % <input name="tax_percent" type="number" min="0" max="30" step="0.01" required defaultValue={instantSettings.configured ? ((instantSettings.tax_basis_points ?? 0) / 100).toFixed(2) : ''} /></label>
               <label>Deposit % <input name="deposit_percent" type="number" min="1" max="100" step="1" required defaultValue={instantSettings.deposit_percent ?? ''} /></label>
               <label>Minimum nights <input name="min_nights" type="number" min="1" max="30" step="1" required defaultValue={instantSettings.min_nights ?? ''} /></label>
-              <label>Booking window · days <input name="booking_window_days" type="number" min="1" max="730" step="1" required defaultValue={instantSettings.booking_window_days ?? ''} /></label>
+              <label>Booking window · days <input name="booking_window_days" type="number" min="1" max="730" step="1" required defaultValue={ownerWindowDays(propertyToday(), instantSettings) ?? ''} /></label>
               <label>Payment link · minutes <input name="hold_minutes" type="number" min={PAYMENT_WINDOW_MIN_MINUTES} max={PAYMENT_WINDOW_MAX_MINUTES} step="1" required defaultValue={instantSettings.hold_minutes ?? ''} /></label>
             </div>
+            <p>The November 16 direct rate card sets nightly prices and minimum stays for arrivals through August 31, 2027. Friday and Saturday are weekend nights. You can shorten the booking window or pause instant booking here.</p>
             <label className="booking-check"><input type="checkbox" name="taxable_fees" value="yes" defaultChecked={instantSettings.taxable_fees === true} /> Include applicable cleaning and pet fees in the taxable amount</label>
             <p className="owner-card-footnote">Massachusetts generally taxes cleaning as rent even when bundled into a stay price. Confirm the full applicable occupancy tax and fee treatment before saving. <a href="https://www.mass.gov/info-details/room-occupancy-excise-tax" target="_blank" rel="noopener noreferrer">Massachusetts DOR guidance</a>.</p>
             <label>Cancellation / refund terms<textarea name="cancellation_terms" minLength={20} maxLength={4000} required defaultValue={instantSettings.cancellation_terms ?? ''} /></label>
@@ -354,7 +358,7 @@ export default async function BookingSettings({
           </form>
         )}
         {instantSettings?.configured && (
-          <DirectRateCheck pricing={{
+          <DirectRateCheck today={propertyToday()} pricing={{
             base_nightly_cents: instantSettings.base_nightly_cents ?? 0,
             weekend_nightly_cents: instantSettings.weekend_nightly_cents ?? 0,
             cleaning_cents: instantSettings.cleaning_cents ?? 0,

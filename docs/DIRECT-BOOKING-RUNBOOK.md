@@ -1,5 +1,11 @@
 # Direct-booking owner runbook
 
+## Direct checkout and Airbnb
+
+Guests review a price on the Lodge site. Starting checkout holds those nights on the direct site while the guest pays. The private feed publishes the stayed nights to Airbnb after PJ accepts the signed Stripe deposit. The checkout date is available for the next arrival. If payment expires or is rejected, the feed does not create a block. Airbnb imports on its own refresh schedule. During that interval, check the Lodge calendar before accepting an overlapping Airbnb request.
+
+## Historical manual-quote workflow
+
 Target release: **November 1, 2026**. This describes the implemented workflow; actual deployment and rehearsal results belong in [release verification](NOV1-RELEASE-VERIFICATION.md). The owner decision record below remains unresolved until filled with real decisions.
 
 ## From request to confirmed stay

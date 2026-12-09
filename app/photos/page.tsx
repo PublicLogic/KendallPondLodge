@@ -49,7 +49,7 @@ export default function PhotosPage() {
           <div className={styles.coverCopy}>
             <p className={styles.eyebrow}>Inside and out</p>
             <h1 id="gallery-title">See it<br /><em>for yourself.</em></h1>
-            <p>The rooms, the deck, the dock, and the grounds. Scroll through all {lodgePhotos.length} photos before you choose your dates.</p>
+            <p>Every room, the deck, the dock and the grounds. All {lodgePhotos.length} photos are here.</p>
             <div className={styles.coverActions}>
               <a className={styles.primaryAction} href="#all-photos">
                 Browse all {lodgePhotos.length} photos <span aria-hidden="true">↓</span>
@@ -121,9 +121,9 @@ export default function PhotosPage() {
         <div className={styles.closeInner}>
           <div>
             <p className={styles.eyebrow}>Hosted locally by Nate &amp; Allie</p>
-            <h2 id="gallery-close-title">Want to stay<br />a few nights?</h2>
+            <h2 id="gallery-close-title">Pick your<br />nights.</h2>
             <p>{bookEnabled
-              ? "Choose your dates, check availability, and review the full price and terms before you book."
+              ? "The calendar shows what’s open, and you’ll review the full price and terms before you book."
               : "Take a look at available dates and pricing on our Airbnb listing."}</p>
           </div>
           <div className={styles.closeActions}>

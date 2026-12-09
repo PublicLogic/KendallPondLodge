@@ -4,12 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { RetreatHero } from "@/app/_components/RetreatHero";
 import { PondScenery } from "@/app/_components/PondScenery";
-import { lodgePhoto } from "@/app/_data/lodge-photos";
+import { lodgePhoto, lodgePhotos } from "@/app/_data/lodge-photos";
 import { BookingSteps, GuestReviewEvidence, StayFAQ } from "@/app/_components/StayInformation";
 import { directBookingEnabled, hostContactHref } from "@/lib/booking-db";
 
 export const metadata: Metadata = {
-  title: "The Lodge at Kendall Pond | Private Waterfront Stay in Gardner, MA",
+  title: { absolute: "The Lodge at Kendall Pond | Private Waterfront Stay in Gardner, MA" },
   description: "A whole waterfront house in Gardner, Massachusetts. Three bedrooms, room for eight, a private dock, hot tub and firepit. Hosted by Nate and Allie.",
   alternates: { canonical: "/" },
 };
@@ -37,8 +37,8 @@ export default function HomePage() {
       <GuestReviewEvidence />
       <section className="showcase-moments guest-spaces" aria-labelledby="spaces-title">
         <div className="showcase-section-head">
-          <div><p className="showcase-eyebrow">A look at the place</p><h2 id="spaces-title">Take a look around.</h2></div>
-          <Link className="showcase-inline-link" href="/photos">See all 50 photos <span aria-hidden="true">→</span></Link>
+          <div><p className="showcase-eyebrow">Inside and out</p><h2 id="spaces-title">Take a look around.</h2></div>
+          <Link className="showcase-inline-link" href="/photos">See all {lodgePhotos.length} photos <span aria-hidden="true">→</span></Link>
         </div>
         <div className="guest-spaces-grid">
           {spaces.map((space) => {
@@ -53,11 +53,11 @@ export default function HomePage() {
       <section className="guest-house-story" aria-labelledby="house-story-title">
         <div className="guest-house-photo"><Image src={house.src} alt={house.alt} fill sizes="(max-width: 800px) 100vw, 55vw" /></div>
         <div className="guest-house-copy">
-          <p className="showcase-eyebrow">The whole place</p><h2 id="house-story-title">From the kitchen to the shoreline.</h2>
+          <p className="showcase-eyebrow">What you get</p><h2 id="house-story-title">The whole house is yours.</h2>
           <p>There&apos;s room to be together without doing everything together: two living areas, a full kitchen, the upper deck, and the waterfront just beyond the lawn.</p>
           <Link className="showcase-inline-link" href="/lodge">See inside the Lodge <span aria-hidden="true">→</span></Link>
-          <p className="guest-host-note"><strong>Hosted by Nate &amp; Allie.</strong> We own the Lodge and live nearby. If you want to know which bedroom works best for your group or what&apos;s available on the water during your dates, just ask.</p>
-          <address><a href="https://www.google.com/maps/search/?api=1&amp;query=42.562942%2C-72.019831">110 Kendall Pond West, Gardner, MA 01440</a></address>
+          <p className="guest-host-note"><strong>Hosted by Nate &amp; Allie.</strong> We own the Lodge and live nearby. Ask us which bedroom suits who, or what you can use on the water during your dates.</p>
+          <p>Gardner, Massachusetts, off Route 2. We send the street address and directions after you book.</p>
           <a className="showcase-inline-link" href={hostContactHref()}>Ask us a question <span aria-hidden="true">↗</span></a>
         </div>
       </section>

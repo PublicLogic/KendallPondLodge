@@ -44,9 +44,11 @@ const plexMono = localFont({
   ],
 });
 
+const shareImageAlt = "Down by the pond at The Lodge at Kendall Pond in Gardner, Massachusetts. Hot tub, private dock, sleeps eight.";
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://kendallpondlodge.com"),
-  title: { default: "Lodge at Kendall Pond", template: "%s · KPL" },
+  title: { default: "The Lodge at Kendall Pond", template: "%s · The Lodge at Kendall Pond" },
   description:
     "The Lodge at Kendall Pond in Gardner, Massachusetts. Three bedrooms, private shoreline, dock, hot tub, and room for eight.",
   applicationName: "The Lodge at Kendall Pond",
@@ -63,15 +65,15 @@ export const metadata: Metadata = {
   openGraph: {
     title: "The Lodge at Kendall Pond",
     description:
-      "Lakefront on Kendall Pond in Gardner, Massachusetts — hot tub, firepit, private dock, kayaks, and room for up to eight.",
+      "A whole waterfront house on Kendall Pond in Gardner, Massachusetts. Hot tub, firepit, private dock and room for eight.",
     url: "https://kendallpondlodge.com",
     siteName: "The Lodge at Kendall Pond",
     images: [
       {
-        url: "/opengraph-image.png",
+        url: "/opengraph-image.png?v=93ac50ffc022",
         width: 1200,
         height: 630,
-        alt: "The Lodge at Kendall Pond · private waterfront stay in Gardner, Massachusetts",
+        alt: shareImageAlt,
       },
     ],
     type: "website",
@@ -80,8 +82,8 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "The Lodge at Kendall Pond",
     description:
-      "Private waterfront on Kendall Pond — hot tub, private dock, kayaks, and room for eight.",
-    images: ["/twitter-image.png"],
+      "A whole waterfront house on Kendall Pond. Hot tub, private dock and room for eight.",
+    images: [{ url: "/twitter-image.png?v=93ac50ffc022", alt: shareImageAlt }],
   },
 };
 

@@ -1,11 +1,17 @@
-# Direct booking occupancy pricing
+# Direct booking guest fees
 
-Owner decision, November 1, 2026: include two guests in the base rate; charge $128.70 per additional guest per night. This is 10% below the verified Airbnb extra-guest setting of $143 after two guests. Maximum occupancy remains eight. This does not guarantee a fixed discount against every Airbnb stay total or synchronize Airbnb Smart Pricing.
+## Current rule for new quotes
 
-KPL's server reads the saved request and property settings from PJ, calculates the complete quote, and submits it to PJ's existing quote endpoint. That endpoint checks fresh Airbnb availability, reservation overlap, request state, policy and exact arithmetic before saving it. The existing PJ auto-price endpoint lacks occupancy pricing and is no longer used by KPL. Other direct callers of that old backend endpoint would not receive this KPL rule.
+The nightly rate includes guests 1 and 2. Each guest from 3 through 8 adds $120 per occupied night. The extra-guest charge is (guests above two) × (nights) × $120. The base price is the same for one or two guests. Airbnb pricing is separate.
 
-Extra guest charges are lodging: included in nightly_cents for every night and subject to the configured lodging tax. Fri/Sat adjustments, pets, cleaning, tax and deposit settings continue to come from PJ. Guest display, email and Stripe use the saved PJ quote; no browser-supplied price is accepted. Owner rate comparison uses the same occupancy function.
+The same two-person allowance applies to weekends and to the $169 Sunday–Thursday nights from December 1 through December 17, 2026. The December 4 clarification replaces the earlier four-person allowance on these dates for new quotes. Seasonal base rates, pet fees, tax settings and deposit policy are unchanged. Existing quotes and paid stays keep their saved amounts.
 
-Previously issued quotes retain their original amounts. Release unpaid underpriced test quotes through Owner Bookings; do not alter a paid booking or an accepted payment in place.
+For January 19–21, 2027 the two base nights in the reported example cost $250.20. With four guests and no pets, the two additional guests add 2 × 2 × $120 = $480. At the example property's 11.70% tax and 25% deposit settings, tax is $85.43, the total is $815.63 and the deposit is $203.91. With only two guests and the same dates there is no occupancy surcharge.
 
-Verification: tests/extra-guest-pricing.test.mjs covers one, two, three, four and eight guests, mixed weekday/weekend nights, pets, disabled/unguarded policies, invalid counts, minimum stay/window, exact deposit rounding and the deposit sent to Stripe. Full core tests and Next build run before release. Existing copy-only tests for removed branding/headlines were removed; payment and availability guard checks remain.
+## Booking and checkout
+
+KPL calculates the guest's preview and the quote submitted to PuddleJumper with the same nightly lodging calculator. The booking page separates the extra-guest charge from base lodging so it appears once in the breakdown. Checkout, emails and receipts use the saved amounts. PuddleJumper also has an independent auto-pricing endpoint for the Lodge.
+
+## Previous rules
+
+The November 1 rule charged $128.70 per additional guest per night. On December 2 a special allowance of four was introduced for certain December weeknights. On December 3 the additional guest rate changed to $120 per night. These rules explain historical quotes.

@@ -26,3 +26,29 @@ test('missing quote returns null; network/invalid JSON fail closed', async () =>
     await assert.rejects(new PjBookingClient({ baseUrl: client.base, key: client.key, fetchImpl }).createRequest({}), e => e.status === 503 && !e.message.includes('secret')); });
 test('unrecognized legacy queries and route escape attempts are refused', async () => { const { client, calls } = harness(); for (const p of ['rpc/anything', 'kpl_booking_requests?workspace_id=eq.other', 'kpl_booking_requests?id=eq.bad', 'https://evil.example', '../secret'])
     await assert.rejects(legacyBookingCall(client, p)); await assert.rejects(client.request('/booking-requests/../../secret')); assert.equal(calls.length, 0); });
+
+test('a guest question goes to the property inquiry endpoint with a stable reference and no booking', async () => {
+  const calls = [];
+  const client = new PjBookingClient({
+    baseUrl: 'https://pj.example/api/stayos/booking', key: 'x'.repeat(32),
+    fetchImpl: async (url, init) => {
+      calls.push([new URL(url).pathname, init.method, JSON.parse(init.body)]);
+      return Response.json({success: true, data: {inquiry: {id: '10000000-0000-4000-8000-000000000001'}}});
+    },
+  });
+  const input = {guest_name: 'Test guest', guest_email: 'test@example.test', message: 'Is there a bedroom on the main floor?',
+    source: 'other', client_request_id: '20000000-0000-4000-8000-000000000002'};
+  assert.equal(typeof client.createInquiry, 'function');
+  await client.createInquiry(input);
+  assert.deepEqual(calls, [['/api/stayos/inquiries', 'POST', input]]);
+});
+
+test('the paid calendar is a read-only property-scoped route with a local date', async () => {
+    const { client, calls } = harness([]);
+    assert.deepEqual(await client.paidCalendar('2026-12-16'), []);
+    assert.equal(calls[0].url, 'https://pj.example/api/stayos/booking/paid-calendar?from=2026-12-16');
+    assert.equal(calls[0].options.method, 'GET');
+    await assert.rejects(client.request('/paid-calendar?from=2026-12-16', { method: 'POST' }));
+    await assert.rejects(client.paidCalendar('invalid'));
+    assert.equal(calls.length, 1);
+});

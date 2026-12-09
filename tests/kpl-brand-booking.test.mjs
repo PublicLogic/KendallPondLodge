@@ -15,7 +15,7 @@ const shell = read("app/_components/ExperienceShell.tsx");
 
 test("Main property pages have distinct headlines, not repeated pond slogans", () => {
   assert.match(home, /<span>Down by<\/span>\s*<span>the pond\.<\/span>/);
-  assert.match(lodge, /Come in\.<br \/><em>Stay awhile\.<\/em>/);
+  assert.match(lodge, /The whole house<br \/><em>is yours\.<\/em>/);
   assert.match(photos, /See it<br \/><em>for yourself\.<\/em>/);
   assert.match(waterfront, /From the deck<br \/><em>to the dock\.<\/em>/);
   assert.match(explore, /<h1 id="explore-title">Worth leaving the dock for\.<\/h1>/);
@@ -45,12 +45,13 @@ test("Calendar-first booking keeps live guards, accurate fallback and Stripe pat
   assert.match(book, /const bookable = enabled && instant/);
   assert.match(book, /fetchAirbnbIcs\(\{ fresh: true \}\)/);
   assert.match(book, /blockedNightsFromIcs\(ics\)/);
-  assert.match(book, /bookingClient\(\)\.list\(100\)/);
+  assert.match(book, /client\.list\(100\)/);
+  assert.match(book, /client\.paidCalendar\(today\)/);
   assert.match(book, /BLOCKING_DIRECT_STATUSES/);
   assert.match(book, /!bookable \? \(/);
   assert.match(book, /!availabilityReady \? \(/);
   assert.match(book, /action=\{requestStay\}/);
-  assert.match(book, /instant=\{instant\}/);
+  assert.match(book, /priceAction=\{getStayPrice\}/);
   assert.match(book, /unavailableDates=\{\[\.\.\.unavailable\]\.sort\(\)\}/);
   assert.match(book, /<StayRequestForm/);
   assert.match(book, /href=\{airbnb\}/);

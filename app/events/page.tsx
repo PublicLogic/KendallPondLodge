@@ -30,7 +30,7 @@ export default function EventsPage() {
         <div className="info-grid info-grid-three">
           <InfoCard title="Going to an event at the PACC?">
             <p>The <a href="https://www.gardnerpacc.com/hall-rentals">Polish American Citizens Club in Gardner</a> hosts functions on Kendall Pond. Use the venue’s own information for event arrangements and your invitation for the schedule.</p>
-            <p>The Lodge provides overnight accommodation. A stay here does not include event space, venue services, or a PACC booking.</p>
+            <p>We&apos;re where your group sleeps, not the venue. A stay here doesn&apos;t include event space or a PACC booking.</p>
           </InfoCard>
           <InfoCard title="Plan around the wedding">
             <p>Standard check-in is 3 p.m. and checkout is 11 a.m. If the wedding schedule calls for more time, consider requesting the night before.</p>
@@ -44,7 +44,7 @@ export default function EventsPage() {
       </section>
 
       <section className="content-section surface-section">
-        <SectionHeading eyebrow="Choose the setup for your group" title="Three bedrooms. Eight guests maximum." intro="Look over the beds before you decide who is staying. There are two full bathrooms, and the sleeper sofa is in additional sleeping space." />
+        <SectionHeading eyebrow="Choose the setup for your group" title="Three bedrooms. Eight guests maximum." intro="Look over the beds before you decide who's staying. There are two full bathrooms, and the queen sleeper sofa is extra sleeping space, not a private room." />
         <SleepPlan />
       </section>
 

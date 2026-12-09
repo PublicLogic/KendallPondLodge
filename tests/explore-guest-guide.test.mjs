@@ -55,7 +55,7 @@ test("Chamber feeds remain first-party and event details are not hard-coded stal
   assert.match(page, /localResourceLinks\.chamberEvents/);
   assert.match(page, /localResourceLinks\.chamberDirectory/);
   assert.match(page, /localResourceLinks\.chamberRestaurants/);
-  assert.match(page, /These are Chamber listings/);
+  assert.match(page, /Chamber of Commerce&apos;s own listings/);
   assert.doesNotMatch(page, /2026 Women in Business|November 12|Oct 30, 2026/);
 });
 

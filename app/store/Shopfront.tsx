@@ -99,7 +99,7 @@ export default function Shopfront({ checkoutEnabled }: { checkoutEnabled: boolea
       <div className={styles.featuredInfo}>
         <span className={styles.kicker}>FIREWOOD</span>
         <h2 id="firewood-heading">Extra firewood for the firepit</h2>
-        <p>Bundles are available at the Lodge. Choose your quantity at checkout.</p>
+        <p>Pay here, then take your bundles from the Lodge. You can pick how many at checkout.</p>
       </div>
       <div className={styles.featuredPurchase}>
         <div className={styles.featuredPrice}>
