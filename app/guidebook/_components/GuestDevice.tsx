@@ -20,7 +20,7 @@ export function GuestDevice({ device, active }: { device: Device; active: boolea
       <form action={action}>
         <input type="hidden" name="device" value={device.key} />
         <fieldset disabled={pending}>
-          <div className="gb-control-row">{[['on', 'Turn on'], ['off', 'Turn off'], ['play', 'Resume'], ['pause', 'Pause']].filter(([command]) => has(command)).map(([command, label]) => <button className="gb-button" key={command} name="command" value={command}>{label}</button>)}</div>
+          <div className="gb-control-row">{[['on', 'Turn on'], ['off', 'Turn off'], ['play', 'Resume'], ['pause', 'Pause']].filter(([command]) => has(command) && !(device.key === 'speaker' && command === 'pause')).map(([command, label]) => <button className="gb-button" key={command} name="command" value={command}>{label}</button>)}</div>
         </fieldset>
       </form>
       {has('volume') && <form action={action}>
