@@ -59,15 +59,15 @@ function directStays(ics) {
       day(field(event, 'DTSTART;VALUE=DATE:')), day(field(event, 'DTEND;VALUE=DATE:'))));
 }
 
-function maintenanceQueue(stays, intake, today) {
+function maintenanceQueue(stays, intake, today, recordedIds = new Set()) {
   const arrivals = new Set(stays.map(stay => stay.arrival));
-  const tasks = stays.filter(stay => stay.departure >= today).map(stay => ({
+  const tasks = stays.map(stay => ({
     id: stay.source + '-' + stay.id + '-' + stay.departure,
     priority: arrivals.has(stay.departure) ? 'high' : 'routine',
     due: stay.departure,
     instruction: arrivals.has(stay.departure) ? 'Turnover inspection before same-day arrival' : 'Post-checkout property inspection',
     caseId: '', version: '',
-  }));
+  })).filter(task => task.due >= today || recordedIds.has(task.id));
   const caseIds = new Set();
   for (const row of intake) {
     if (row.every(cell => !cell.trim())) continue;

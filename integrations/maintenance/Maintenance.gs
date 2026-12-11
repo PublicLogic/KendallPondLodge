@@ -1,6 +1,8 @@
 const sheetHeaders = {
   'Booking Data': ['Source', 'Reservation reference', 'Arrival', 'Departure'],
   'Maintenance Intake': ['CaseSpace ID', 'FormKey version', 'Priority', 'Due date', 'State', 'Staff-safe instruction'],
+  'Maintenance Review': ['Task ID', 'State', 'Priority', 'Due date', 'Instruction', 'CaseSpace ID', 'FormKey version'],
+  'Maintenance Status': ['Task ID', 'State', 'Reviewed details', 'FormKey version', 'Recorded at'],
   'Ranked Maintenance': ['Rank', 'Task ID', 'Priority', 'Due date', 'Instruction', 'CaseSpace ID', 'FormKey version'],
   'SMS Log': ['Task ID', 'State', 'Recorded at', 'Provider reference'],
 };
@@ -8,7 +10,10 @@ const sheetHeaders = {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('KPL Maintenance')
     .addItem('Refresh booking data and ranking', 'refreshMaintenance')
-    .addItem('Preview SMS for highest-ranked unsent task', 'sendMaintenanceSms')
+    .addItem('Mark selected review task Ready', 'markMaintenanceReady')
+    .addItem('Mark selected review task Done', 'markMaintenanceDone')
+    .addItem('Preview SMS for highest-ranked unsent task', 'previewMaintenanceSms')
+    .addItem('Send maintenance SMS after confirmation', 'sendMaintenanceSms')
     .addToUi();
 }
 
@@ -87,26 +92,77 @@ function compileMaintenance(settings, sheets) {
   const response = maintenanceFetch(url, { followRedirects: false, muteHttpExceptions: true });
   if (response.getResponseCode() !== 200) throw new Error('KPL direct booking feed unavailable.');
   const stays = [...airbnb, ...directStays(response.getContentText())];
-  const tasks = maintenanceQueue(stays, sheetRows(sheets['Maintenance Intake'], 6), today);
+  const status = new Map(sheetRows(sheets['Maintenance Status'], 5).map(row => [row[0], row]));
+  const tasks = maintenanceQueue(stays, sheetRows(sheets['Maintenance Intake'], 6), today, new Set(status.keys()))
+    .map(task => ({ ...task, state: maintenanceTaskState(task, status.get(task.id)) }));
   return { stays, tasks };
+}
+
+function maintenanceTaskDetails(task) {
+  return [task.priority, task.due, task.instruction, task.caseId, task.version];
+}
+
+function maintenanceTaskState(task, record) {
+  if (record?.[1] === 'Done' && record[3] === task.version) return 'Done';
+  if (record?.[1] === 'Ready' && record[2] === JSON.stringify(maintenanceTaskDetails(task))) return 'Ready';
+  return 'Review';
+}
+
+function writeMaintenanceViews(sheets, { stays, tasks }) {
+  replaceSheetRows(sheets['Booking Data'], stays.map(stay => [stay.source, stay.id, stay.arrival, stay.departure]), 4);
+  replaceSheetRows(sheets['Maintenance Review'], tasks.map(task =>
+    [task.id, task.state, ...maintenanceTaskDetails(task)]), 7);
+  replaceSheetRows(sheets['Ranked Maintenance'], tasks.filter(task => task.state === 'Ready').map((task, index) =>
+    [index + 1, task.id, ...maintenanceTaskDetails(task)]), 7);
+  SpreadsheetApp.flush();
 }
 
 function refreshMaintenance() {
   const settings = PropertiesService.getScriptProperties().getProperties();
   withMaintenanceLock(() => {
     const sheets = getMaintenanceSheets();
-    const { stays, tasks } = compileMaintenance(settings, sheets);
-    replaceSheetRows(sheets['Booking Data'], stays.map(stay => [stay.source, stay.id, stay.arrival, stay.departure]), 4);
-    replaceSheetRows(sheets['Ranked Maintenance'], tasks.map((task, index) =>
-      [index + 1, task.id, task.priority, task.due, task.instruction, task.caseId, task.version]), 7);
-    SpreadsheetApp.flush();
+    writeMaintenanceViews(sheets, compileMaintenance(settings, sheets));
+  });
+}
+
+function markMaintenanceReady() {
+  markMaintenanceTask('Review', 'Ready');
+}
+
+function markMaintenanceDone() {
+  markMaintenanceTask('Ready', 'Done');
+}
+
+function markMaintenanceTask(from, to) {
+  const selection = SpreadsheetApp.getActiveRange();
+  if (!selection || selection.getSheet().getName() !== 'Maintenance Review' ||
+      selection.getRow() < 2 || selection.getNumRows() !== 1)
+    throw new Error('Select one task row in Maintenance Review.');
+  const [id, state, ...details] = selection.getSheet().getRange(selection.getRow(), 1, 1, 7).getDisplayValues()[0];
+  if (!id || state !== from) throw new Error('Select a task marked ' + from + '.');
+  const reviewed = JSON.stringify(details);
+  const settings = PropertiesService.getScriptProperties().getProperties();
+  withMaintenanceLock(() => {
+    const sheets = getMaintenanceSheets();
+    const compiled = compileMaintenance(settings, sheets);
+    const task = compiled.tasks.find(candidate => candidate.id === id);
+    if (!task || task.state !== from || JSON.stringify(maintenanceTaskDetails(task)) !== reviewed)
+      throw new Error('The task changed. Refresh Maintenance Review before marking it.');
+    const status = sheets['Maintenance Status'];
+    const row = status.getLastRow() + 1;
+    if (row > status.getMaxRows()) status.insertRowsAfter(status.getMaxRows(), 1);
+    const version = /^[=+@'-]/.test(task.version) ? "'" + task.version : task.version;
+    status.getRange(row, 1, 1, 5).setNumberFormat('@')
+      .setValues([[id, to, reviewed, version, new Date().toISOString()]]);
+    task.state = to;
+    writeMaintenanceViews(sheets, compiled);
   });
 }
 
 function nextMaintenanceSms(settings, sheets) {
   const { tasks } = compileMaintenance(settings, sheets);
   const attempted = new Set(sheetRows(sheets['SMS Log'], 4).map(row => row[0]));
-  const task = tasks.find(candidate => !attempted.has(candidate.id));
+  const task = tasks.find(candidate => candidate.state === 'Ready' && !attempted.has(candidate.id));
   if (!task) return null;
   return {
     id: task.id,
@@ -114,6 +170,17 @@ function nextMaintenanceSms(settings, sheets) {
     text: 'Kendall Pond Lodge maintenance\n' + task.priority.toUpperCase() + ' · Due ' + task.due +
       '\n' + task.instruction + (task.caseId ? '\nCase ' + task.caseId : ''),
   };
+}
+
+function previewMaintenanceSms() {
+  const settings = PropertiesService.getScriptProperties().getProperties();
+  const preview = withMaintenanceLock(() => nextMaintenanceSms(settings, getMaintenanceSheets()));
+  const ui = SpreadsheetApp.getUi();
+  if (!preview) {
+    ui.alert('No Ready tasks awaiting SMS.');
+    return;
+  }
+  ui.alert('Maintenance SMS preview', preview.text, ui.ButtonSet.OK);
 }
 
 function sendMaintenanceSms() {
