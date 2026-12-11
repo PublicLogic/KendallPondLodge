@@ -23,6 +23,7 @@ export default async function OwnerPage() {
     read(()=>bookingClient().unansweredInquiryCount()),
     read(()=>bookingClient().ownerFiling()),
   ]);
+  const maintenanceSheet = process.env.KPL_MAINTENANCE_SHEET_URL ?? '';
   const now = new Date();
   const today = propertyToday(now);
   const alerts = attention && Array.isArray(attention.items) ? paymentActions(attention.items) : null;
@@ -62,6 +63,8 @@ export default async function OwnerPage() {
       </section>
     </div>
     <footer className="desk-foot"><p>Booking lists cover the latest 100 direct requests. Guest questions are counted separately.</p>
+      {/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+\/edit$/.test(maintenanceSheet) &&
+        <a href={maintenanceSheet}>Maintenance queue and booking data</a>}
       {mercantileOwnerPreviewEnabled() && <Link href="/owner/store">Mercantile orders (preview)</Link>}
       <form action={lockOwner}><button type="submit">Sign out</button></form>
     </footer>
