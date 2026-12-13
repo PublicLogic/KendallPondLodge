@@ -63,10 +63,12 @@ export async function bookingMessageStatus():Promise<BookingMessagingStatus>{
 }
 
 export type RentalAgreement = {
- id:string; booking_request_id:string; template_key:string; template_version:string;
+ id:string; channel?:'direct'|'airbnb'; booking_request_id:string|null; reservation_ref?:string|null;
+ template_key:string; template_version:string;
  title:string; body:string; body_sha256:string; consent_text:string;
- status:'issued'|'signed'|'superseded';
- guest_name:string; guest_email:string; check_in:string; check_out:string; guests:number;
+ status:'issued'|'signed'|'superseded'|'cancelled'|'expired';
+ optional?:boolean; amenity?:string|null; link_expires_at?:string|null;
+ guest_name:string|null; guest_email:string|null; check_in:string; check_out:string; guests:number;
  signer_name:string|null; consent_at:string|null; signed_at:string|null; seal_hash:string|null;
  chain:{valid:boolean;length:number;head:string|null};
 };
@@ -78,4 +80,63 @@ export async function findRentalAgreement(token:string):Promise<{required_for_ch
 }
 export async function signRentalAgreement(token:string, signature:{agreement_id:string;body_sha256:string;consent:boolean;intent:boolean;signer_name:string;client?:{ip?:string;user_agent?:string}}):Promise<RentalAgreement>{
  return bookingClient().signAgreement(token, signature) as Promise<RentalAgreement>;
+}
+
+type AgreementSignature = {agreement_id:string;body_sha256:string;consent:boolean;intent:boolean;signer_name:string;client?:{ip?:string;user_agent?:string}};
+export type AgreementPdf = {filename:string;content_type:'application/pdf';pdf_base64:string};
+export async function rentalAgreementPdf(token:string):Promise<AgreementPdf>{
+ return bookingClient().agreementPdf(token) as Promise<AgreementPdf>;
+}
+
+// Airbnb stays. The guest's link token is checked by PJ; KPL only checks its shape.
+export async function openAirbnbAgreement(linkToken:string):Promise<RentalAgreement>{
+ return bookingClient().openAgreementLink(linkToken) as Promise<RentalAgreement>;
+}
+export async function signAirbnbAgreement(linkToken:string, signature:AgreementSignature):Promise<RentalAgreement>{
+ return bookingClient().signAgreementLink(linkToken, signature) as Promise<RentalAgreement>;
+}
+export async function airbnbAgreementPdf(linkToken:string):Promise<AgreementPdf>{
+ return bookingClient().agreementLinkPdf(linkToken) as Promise<AgreementPdf>;
+}
+
+export type AgreementDelivery = {
+ id:string; kind:'request'|'reminder_1'|'reminder_2'; status:'held'|'ready'|'sent'|'cancelled';
+ hold_reason:string|null; due_at:string; sent_at:string|null; cancel_reason:string|null; message:string|null;
+};
+export type OutstandingAgreement = {
+ id:string; channel:'direct'|'airbnb'; status:'issued'|'signed'; title:string; template_version:string;
+ booking_request_id:string|null; reservation_ref:string|null; guest_name:string|null;
+ check_in:string|null; check_out:string|null; link_expires_at:string|null; opened:boolean; signed_at:string|null;
+ deliveries:AgreementDelivery[];
+};
+export type AirbnbAgreementPolicyView = {
+ policy:null|{
+  id:string; template_key:string; template_version:string; title:string; body_sha256:string;
+  airbnb_exception:string|null; exception_basis:string|null; amenity:string|null; min_nights:number|null;
+  listing_disclosed_at:string|null; recorded_by:string; created_at:string;
+ };
+ allowed_exceptions:string[];
+ delivery:'off'|'owner_outbox';
+ hold_reason:string|null;
+ native_fallback:null|{host_contract_text:string;scheduled_message_text:string};
+};
+export type OutstandingAgreements = {
+ counts:{unsigned:number;unsigned_direct:number;unsigned_airbnb:number;ready_messages:number};
+ airbnb:AirbnbAgreementPolicyView;
+ agreements:OutstandingAgreement[];
+};
+export async function outstandingAgreements():Promise<OutstandingAgreements>{
+ return bookingClient().outstandingAgreements() as Promise<OutstandingAgreements>;
+}
+export async function markAgreementMessageSent(id:string):Promise<{id:string;status:'sent';sent_at:string}>{
+ return bookingClient().markAgreementMessageSent(id) as Promise<{id:string;status:'sent';sent_at:string}>;
+}
+export async function publishAirbnbAgreementPolicy(input:{
+ template:{key:string;version:string;title:string;body:string;consent_text:string};
+ airbnb_exception:string|null; exception_basis:string|null; amenity:string|null; min_nights:number|null; listing_disclosed:boolean;
+}):Promise<AirbnbAgreementPolicyView>{
+ return bookingClient().publishAirbnbAgreementPolicy(input) as Promise<AirbnbAgreementPolicyView>;
+}
+export async function retireAirbnbAgreementPolicy():Promise<AirbnbAgreementPolicyView>{
+ return bookingClient().retireAirbnbAgreementPolicy() as Promise<AirbnbAgreementPolicyView>;
 }
