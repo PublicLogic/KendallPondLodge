@@ -53,6 +53,9 @@ While it is a draft, the owner page refuses to record an exception with it.
 1. The owners edit `lib/rental-agreement.mjs`: replace every
    `[PLACEHOLDER: …]` in both agreements, set `draft: false`, and bump
    `version`. The text is not legal advice; have it reviewed.
+   As of `2026-12-13-draft-2`, clauses 1, 2, 4, 6, 9 and 10 carry the
+   owners' wording; only clause 5 (pond, dock and hot tub) still has a
+   placeholder.
 2. Merge. The merge is the owners' approval of that version.
 3. Set `KPL_RENTAL_AGREEMENT_ENABLED=true`. Quote pages show a link to the
    agreement and the Airbnb signing page opens.

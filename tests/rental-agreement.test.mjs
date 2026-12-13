@@ -64,6 +64,25 @@ test('the draft agreement stays off, unsignable and free of private or wrong det
   assert.match(action, /RENTAL_AGREEMENT\.draft\) redirect/);
 });
 
+test('the owner\'s wording fills six clauses in both agreements; only the water clause waits', () => {
+  for (const agreement of [RENTAL_AGREEMENT, AIRBNB_RENTAL_AGREEMENT]) {
+    assert.equal(agreement.version, '2026-12-13-draft-2');
+    assert.equal(agreement.draft, true);
+    const placeholders = agreement.body.match(/\[PLACEHOLDER[^\]]*\]/g) ?? [];
+    assert.equal(placeholders.length, 1);
+    assert.match(agreement.body, /5\. The pond, dock and hot tub\.[^\n]*PLACEHOLDER/);
+    assert.match(agreement.body, /PublicLogic LLC, a Massachusetts limited liability company doing business as Kendall Pond Lodge/);
+    assert.match(agreement.body, /Nathan R\. Boudreau signs for the LLC as an authorized member/);
+    assert.match(agreement.body, /leave by 10 PM\. No parties or events\./);
+    assert.match(agreement.body, /No security deposit is held\./);
+    assert.match(agreement.body, /within 14 days of checkout/);
+    assert.match(agreement.body, /never left alone in the hot tub area or on the dock/);
+    assert.match(agreement.body, /the remaining nights are not refunded\./);
+    assert.match(agreement.body, /courts in Worcester County, Massachusetts\./);
+    assert.doesNotMatch(agreement.body, /\bpool\b/i);
+  }
+});
+
 test('guests see plain messages for every agreement refusal', () => {
   for (const code of ['agreement_required', 'agreement_changed', 'consent_required', 'intent_required', 'name_required', 'agreement_draft']) {
     assert.notEqual(publicError(code), publicError('unknown_code'), code);
