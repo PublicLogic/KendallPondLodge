@@ -49,10 +49,10 @@ test('signing refuses anything but strict booleans, a UUID and a SHA-256 before 
   assert.equal(seen[0].body.intent, false);
 });
 
-test('the draft agreement stays off, unsignable and free of private or wrong details', () => {
+test('the agreement stays off until enabled and is free of private or wrong details', () => {
   assert.equal(rentalAgreementEnabled({}), false);
   assert.equal(rentalAgreementEnabled({ KPL_RENTAL_AGREEMENT_ENABLED: 'true' }), true);
-  assert.equal(RENTAL_AGREEMENT.draft, true);
+  assert.equal(RENTAL_AGREEMENT.draft, false);
   const text = RENTAL_AGREEMENT.body + RENTAL_AGREEMENT.consent_text;
   assert.doesNotMatch(text, /\bpool\b/i);
   assert.doesNotMatch(text, /\d+\s+\w+\s+(road|rd|street|st|lane|ln|avenue|ave)\b/i);
@@ -64,10 +64,10 @@ test('the draft agreement stays off, unsignable and free of private or wrong det
   assert.match(action, /RENTAL_AGREEMENT\.draft\) redirect/);
 });
 
-test('the owner\'s wording fills every clause in the direct agreement, and it stays on hold', () => {
+test('the owner\'s wording fills every clause in the direct agreement, adopted Dec 13', () => {
   for (const agreement of [RENTAL_AGREEMENT]) {
-    assert.equal(agreement.version, '2026-12-13-draft-3');
-    assert.equal(agreement.draft, true);
+    assert.equal(agreement.version, '2026-12-13');
+    assert.equal(agreement.draft, false);
     assert.doesNotMatch(agreement.body, /PLACEHOLDER/);
     assert.match(agreement.body, /5\. Pond, Dock and Hot Tub Safety\. Guests acknowledge/);
     assert.match(agreement.body, /Children under five may not use the hot tub\./);
@@ -148,10 +148,10 @@ test('a malformed Airbnb link never reaches PJ', async () => {
   assert.match(LINK, AGREEMENT_LINK);
 });
 
-test('the Airbnb agreement covers the hot tub, dock and pond as optional amenities, and stays a draft', () => {
+test('the Airbnb agreement covers the hot tub, dock and pond as optional amenities, adopted Dec 13', () => {
   const a = AIRBNB_RENTAL_AGREEMENT;
-  assert.equal(a.draft, true);
-  assert.equal(a.version, '2026-12-13-draft-5');
+  assert.equal(a.draft, false);
+  assert.equal(a.version, '2026-12-13-airbnb');
   assert.notEqual(a.key, RENTAL_AGREEMENT.key);
   const text = a.body + a.consent_text;
   assert.doesNotMatch(text, /quote page/i);
@@ -181,8 +181,8 @@ test('the Airbnb agreement covers the hot tub, dock and pond as optional ameniti
 
 test('the Airbnb house rules carry every rule, the signing condition, and nothing private', () => {
   const r = AIRBNB_HOUSE_RULES;
-  assert.equal(r.draft, true);
-  assert.match(r.version, /^2026-12-13-draft-\d+$/);
+  assert.equal(r.draft, false);
+  assert.equal(r.version, '2026-12-13');
   for (const rule of [/No more than eight people stay overnight/, /leave by 10 PM/, /No parties or events/, /Quiet hours are 10 PM to 7 AM/, /No smoking/,
     /Only pets we approve before arrival, up to two/, /no one in the group uses the hot tub, the dock or the pond until it's signed/,
     /the stay doesn't depend on it/, /No lifeguard/, /Children under five may not use the hot tub/, /no going onto pond ice/,
