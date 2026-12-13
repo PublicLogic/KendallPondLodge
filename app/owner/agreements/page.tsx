@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
-import { bookingConfigured, outstandingAgreements, publicError, type OutstandingAgreements, type OutstandingAgreement } from '@/lib/booking-db';
+import { bookingConfigured, outstandingAgreements, publicError, type HouseRulesView, type OutstandingAgreements, type OutstandingAgreement } from '@/lib/booking-db';
 import { requireKplOwner } from '@/lib/require-kpl-owner';
 import { AIRBNB_EXCEPTION_LABELS, AIRBNB_POLICY_DEFAULTS, AIRBNB_RENTAL_AGREEMENT, agreementHoldLabel, rentalAgreementEnabled } from '@/lib/rental-agreement.mjs';
-import { markMessageSent, retireAirbnbPolicy, saveAirbnbPolicy } from './actions';
+import { AIRBNB_AGREE_PHRASE, AIRBNB_HOUSE_RULES, AIRBNB_REQUEST_REPLY } from '@/lib/airbnb-house-rules.mjs';
+import { markMessageSent, markRulesAgreed, retireAirbnbPolicy, saveAirbnbPolicy } from './actions';
 
 export const metadata: Metadata = { title: 'Agreements', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,7 @@ const STATUS: Record<string, string> = {
   policy_saved: 'Airbnb agreement saved.',
   policy_retired: 'Airbnb agreements stopped. Unsigned ones were cancelled.',
   marked_sent: 'Marked as sent.',
+  rules_agreed: 'Recorded that the guest agreed to the house rules.',
 };
 
 function day(value: string | null) {
@@ -49,6 +51,47 @@ function Row({ item }: { item: OutstandingAgreement }) {
       </li>)}
     </ul>}
   </li>;
+}
+
+function HouseRules({ view }: { view: HouseRulesView | undefined }) {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  return <section className="owner-control-card" aria-labelledby="house-rules-title">
+    <div className="owner-card-head">
+      <div><p className="eyebrow">Airbnb</p><h2 id="house-rules-title">House rules on Airbnb</h2></div>
+      <strong>{view ? `${view.counts.agreed} of ${view.counts.upcoming} agreed` : 'Not connected'}</strong>
+    </div>
+    <p className="owner-card-lead">
+      Every Airbnb guest agrees to these rules in Airbnb. With Instant Book off, reply to each booking request with the message below,
+      accept once the guest answers “{AIRBNB_AGREE_PHRASE}”, then mark it here. PuddleJumper keeps the record with this exact text.
+      {AIRBNB_HOUSE_RULES.draft ? ' Draft text: paste it into the listing only after your review.' : ''}
+    </p>
+    <details>
+      <summary>Text for the listing’s Additional rules ({AIRBNB_HOUSE_RULES.version})</summary>
+      <textarea readOnly rows={14} defaultValue={AIRBNB_HOUSE_RULES.text} aria-label="House rules text for the Airbnb listing" />
+    </details>
+    <details>
+      <summary>Reply to a booking request, before you accept</summary>
+      <textarea readOnly rows={5} defaultValue={AIRBNB_REQUEST_REPLY} aria-label="Reply to a booking request" />
+    </details>
+    {view && view.reservations.length > 0 && <ul className="owner-agreement-list">
+      {view.reservations.map(r => <li key={r.reservation_id} className="owner-control-card">
+        <div className="owner-card-head">
+          <h3>{r.guest_name ?? (r.reservation_ref ? `Airbnb ${r.reservation_ref}` : 'Airbnb guest')} · {day(r.check_in)}–{day(r.check_out)}</h3>
+          <strong>{r.acknowledged ? `Agreed ${day(r.acknowledged.acknowledged_on)}` : 'Not agreed yet'}</strong>
+        </div>
+        {r.acknowledged && r.acknowledged.rules_version !== AIRBNB_HOUSE_RULES.version && <p className="booking-fine">Agreed to an earlier version ({r.acknowledged.rules_version}).</p>}
+        {(!r.acknowledged || r.acknowledged.rules_version !== AIRBNB_HOUSE_RULES.version) && <form action={markRulesAgreed} className="booking-form">
+          <input type="hidden" name="reservation_id" value={r.reservation_id} />
+          <label>Day the guest agreed in Airbnb
+            <input type="date" name="acknowledged_on" defaultValue={today} max={today} />
+          </label>
+          <button className="button" type="submit">The guest agreed in Airbnb</button>
+        </form>}
+      </li>)}
+    </ul>}
+    {view && view.reservations.length === 0 && <p>No upcoming Airbnb reservations.</p>}
+    {view && !view.chain.valid && <p className="booking-alert" role="alert">The house rules record doesn’t check out. Don’t rely on it until it’s looked at.</p>}
+  </section>;
 }
 
 export default async function AgreementsPage({ searchParams }: { searchParams: Promise<{ error?: string; status?: string }> }) {
@@ -105,6 +148,8 @@ export default async function AgreementsPage({ searchParams }: { searchParams: P
         <ul className="owner-agreement-list">{signed.map(item => <Row key={item.id} item={item} />)}</ul>
       </>}
     </section>}
+
+    {data && <HouseRules view={data.house_rules} />}
 
     {airbnb && <section className="owner-control-card" aria-labelledby="airbnb-gate">
       <div className="owner-card-head">

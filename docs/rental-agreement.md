@@ -55,9 +55,10 @@ While it is a draft, the owner page refuses to record an exception with it.
    `version`. The text is not legal advice; have it reviewed.
    As of `2026-12-13-draft-3`, every clause of the direct agreement carries
    the owners' wording and no placeholder is left. The Airbnb agreement
-   (`2026-12-13-draft-4`) covers the hot tub only, under Airbnb's
-   optional-amenity exception, and the owner page starts its Airbnb form
-   with that choice. Both stay `draft: true` until insurance and legal
+   (`2026-12-13-draft-5`) covers the hot tub, the dock and swimming in the
+   pond, under Airbnb's "optional amenity" exception: the stay never depends
+   on it, and a group that hasn't signed doesn't use them. The owner page's
+   Airbnb form starts with that choice. Both stay `draft: true` until insurance and legal
    review are done.
 2. Merge. The merge is the owners' approval of that version.
 3. Set `KPL_RENTAL_AGREEMENT_ENABLED=true`. Quote pages show a link to the
@@ -67,6 +68,18 @@ While it is a draft, the owner page refuses to record an exception with it.
 
 While `draft` is `true` the pages show a draft notice and the server refuses
 to sign.
+
+## House rules for every Airbnb guest
+
+Airbnb doesn't allow a required separate contract for most Airbnb stays
+booked on or after Nov 20, 2026 (help article 4169), so every other rule lives
+in the listing's Additional rules, which guests agree to when they book. The
+text is `AIRBNB_HOUSE_RULES` in `lib/airbnb-house-rules.mjs`, also shown on
+the owner Agreements page. With Instant Book off, the owner replies to each
+request with `AIRBNB_REQUEST_REPLY`, accepts once the guest answers "I agree
+to the house rules", and presses "The guest agreed in Airbnb" on the
+Agreements page. PuddleJumper keeps that record, add-only and hash-chained,
+with the exact rules text. Nothing here reads or sends Airbnb messages.
 
 ## Changing the text later
 

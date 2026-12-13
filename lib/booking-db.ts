@@ -123,8 +123,21 @@ export type AirbnbAgreementPolicyView = {
 export type OutstandingAgreements = {
  counts:{unsigned:number;unsigned_direct:number;unsigned_airbnb:number;ready_messages:number};
  airbnb:AirbnbAgreementPolicyView;
+ house_rules?:HouseRulesView;
  agreements:OutstandingAgreement[];
 };
+export type HouseRulesReservation = {
+ reservation_id:string; reservation_ref:string|null; guest_name:string|null; check_in:string|null; check_out:string|null;
+ acknowledged:{rules_version:string;rules_sha256:string;acknowledged_on:string;recorded_at:string}|null;
+};
+export type HouseRulesView = {
+ counts:{upcoming:number;agreed:number;waiting:number};
+ chain:{valid:boolean;brokenAt:number|null};
+ reservations:HouseRulesReservation[];
+};
+export async function markHouseRulesAgreed(reservationId:string, input:{rules:{key:string;version:string;text:string};acknowledged_on:string|null}):Promise<{id:string;rules_version:string;acknowledged_on:string;already_recorded:boolean}>{
+ return bookingClient().markHouseRulesAgreed(reservationId, input) as Promise<{id:string;rules_version:string;acknowledged_on:string;already_recorded:boolean}>;
+}
 export async function outstandingAgreements():Promise<OutstandingAgreements>{
  return bookingClient().outstandingAgreements() as Promise<OutstandingAgreements>;
 }

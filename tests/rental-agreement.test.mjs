@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AGREEMENT_LINK, PjBookingClient, publicError } from '../lib/pj-booking-client.mjs';
+import { AIRBNB_AGREE_PHRASE, AIRBNB_HOUSE_RULES, AIRBNB_REQUEST_REPLY } from '../lib/airbnb-house-rules.mjs';
 import { AIRBNB_EXCEPTION_LABELS, AIRBNB_POLICY_DEFAULTS, AIRBNB_RENTAL_AGREEMENT, RENTAL_AGREEMENT, agreementHoldLabel, agreementTemplate, rentalAgreementEnabled } from '../lib/rental-agreement.mjs';
 
 const TOKEN = '20000000-0000-4000-8000-000000000002';
@@ -93,6 +94,7 @@ test('guests see plain messages for every agreement refusal', () => {
 
 const LINK = `${AGREEMENT}.${'A'.repeat(43)}`;
 const DELIVERY = '40000000-0000-4000-8000-000000000004';
+const RESERVATION = '50000000-0000-4000-8000-000000000005';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('Airbnb and owner agreement calls stay on the closed route map, link token in the body only', async () => {
@@ -107,6 +109,7 @@ test('Airbnb and owner agreement calls stay on the closed route map, link token 
   await client.airbnbAgreementPolicy();
   await client.publishAirbnbAgreementPolicy({ template: agreementTemplate(AIRBNB_RENTAL_AGREEMENT), airbnb_exception: 'optional_amenity', exception_basis: 'Hot tub only', amenity: 'hot tub', listing_disclosed: true });
   await client.retireAirbnbAgreementPolicy();
+  await client.markHouseRulesAgreed(RESERVATION, { rules: AIRBNB_HOUSE_RULES, acknowledged_on: '2026-12-12' });
   assert.deepEqual(seen.map(s => [s.method, new URL(s.url).pathname.replace('/api/stayos/booking', '')]), [
     ['POST', '/agreements/pdf'],
     ['POST', '/agreements/link/open'],
@@ -118,7 +121,9 @@ test('Airbnb and owner agreement calls stay on the closed route map, link token 
     ['GET', '/agreements/airbnb/policy'],
     ['POST', '/agreements/airbnb/policy'],
     ['POST', '/agreements/airbnb/policy/retire'],
+    ['POST', `/agreements/house-rules/${RESERVATION}/agreed`],
   ]);
+  assert.deepEqual(seen[10].body, { rules: { key: AIRBNB_HOUSE_RULES.key, version: AIRBNB_HOUSE_RULES.version, text: AIRBNB_HOUSE_RULES.text }, acknowledged_on: '2026-12-12', recorded_by: 'kpl:owner' });
   assert.ok(seen.every(s => !s.url.includes(LINK) && !s.url.includes(TOKEN)));
   assert.equal(seen[1].body.link_token, LINK);
   assert.equal(seen[8].body.airbnb_exception, 'optional_amenity');
@@ -138,27 +143,33 @@ test('a malformed Airbnb link never reaches PJ', async () => {
     await assert.rejects(client.agreementLinkPdf(bad), e => e.code === 'not_found');
   }
   await assert.rejects(client.markAgreementMessageSent('nope'), e => e.code === 'invalid_request');
+  await assert.rejects(client.markHouseRulesAgreed('../nope', { rules: AIRBNB_HOUSE_RULES }), e => e.code === 'invalid_request');
   assert.equal(seen.length, 0);
   assert.match(LINK, AGREEMENT_LINK);
 });
 
-test('the Airbnb agreement covers the hot tub only, as an optional amenity, and stays a draft', () => {
+test('the Airbnb agreement covers the hot tub, dock and pond as optional amenities, and stays a draft', () => {
   const a = AIRBNB_RENTAL_AGREEMENT;
   assert.equal(a.draft, true);
-  assert.equal(a.version, '2026-12-13-draft-4');
+  assert.equal(a.version, '2026-12-13-draft-5');
   assert.notEqual(a.key, RENTAL_AGREEMENT.key);
   const text = a.body + a.consent_text;
   assert.doesNotMatch(text, /quote page/i);
   assert.doesNotMatch(text, /PLACEHOLDER/);
-  assert.match(a.body, /covers use of the hot tub only\. The hot tub is an optional amenity\. The stay does not depend on signing this agreement/);
+  assert.match(a.body, /covers use of the hot tub, the dock, and swimming or other water activities in the pond from the property\. These are optional amenities\. The stay does not depend on signing this agreement/);
+  assert.match(a.body, /may use the hot tub, the dock or the pond only after the guest signs\. Until then, no one in the group uses them\./);
   assert.match(a.body, /Airbnb reservation/);
   assert.match(a.body, /PublicLogic LLC, a Massachusetts limited liability company doing business as Kendall Pond Lodge/);
+  assert.match(a.body, /No lifeguard is provided\./);
   assert.match(a.body, /Children under five may not use the hot tub\./);
+  assert.match(a.body, /accessing pond ice/);
   assert.match(a.body, /Guests must secure the hot tub cover after each use\./);
   assert.match(a.body, /courts in Worcester County, Massachusetts\./);
-  // Nothing about the rest of the stay: no visitor, pet, removal, pond or dock terms.
-  assert.doesNotMatch(a.body.replaceAll('Kendall Pond', ''), /pond|dock|visitors|parties|remaining nights|security deposit/i);
-  assert.deepEqual({ ...AIRBNB_POLICY_DEFAULTS, exception_basis: undefined }, { airbnb_exception: 'optional_amenity', amenity: 'hot tub', exception_basis: undefined });
+  // Nothing about the rest of the stay: that lives in the listing's house rules.
+  assert.doesNotMatch(a.body, /visitors|parties|remaining nights|security deposit|quiet hours/i);
+  assert.equal(AIRBNB_POLICY_DEFAULTS.airbnb_exception, 'optional_amenity');
+  assert.equal(AIRBNB_POLICY_DEFAULTS.amenity, 'hot tub, the dock or the pond');
+  assert.ok(AIRBNB_POLICY_DEFAULTS.amenity.length <= 80);
   assert.ok(Object.hasOwn(AIRBNB_EXCEPTION_LABELS, AIRBNB_POLICY_DEFAULTS.airbnb_exception));
   assert.doesNotMatch(text, /\bpool\b/i);
   assert.doesNotMatch(text, /\d+\s+\w+\s+(road|rd|street|st|lane|ln|avenue|ave)\b/i);
@@ -166,6 +177,24 @@ test('the Airbnb agreement covers the hot tub only, as an optional amenity, and 
   assert.match(a.consent_text, /paper copy/);
   // The direct text is unchanged by the Airbnb version.
   assert.match(RENTAL_AGREEMENT.body, /quote page/);
+});
+
+test('the Airbnb house rules carry every rule, the signing condition, and nothing private', () => {
+  const r = AIRBNB_HOUSE_RULES;
+  assert.equal(r.draft, true);
+  assert.match(r.version, /^2026-12-13-draft-\d+$/);
+  for (const rule of [/No more than eight people stay overnight/, /leave by 10 PM/, /No parties or events/, /Quiet hours are 10 PM to 7 AM/, /No smoking/,
+    /Only pets we approve before arrival, up to two/, /no one in the group uses the hot tub, the dock or the pond until it's signed/,
+    /the stay doesn't depend on it/, /No lifeguard/, /Children under five may not use the hot tub/, /no going onto pond ice/,
+    /within 14 days of checkout and request payment through Airbnb/, /ask Airbnb to end the stay/]) {
+    assert.match(r.text, rule);
+  }
+  const all = r.text + AIRBNB_REQUEST_REPLY;
+  assert.doesNotMatch(all, /https?:\/\/|www\.|@|\(\d{3}\)|\d{3}-\d{4}|\bpool\b|kendallpondlodge/i);
+  assert.doesNotMatch(all, /\d+\s+\w+\s+(road|rd|street|st|lane|ln|avenue|ave)\b/i);
+  // The reply asks for the agreement in Airbnb's own thread and says the hot tub agreement is optional.
+  assert.ok(AIRBNB_REQUEST_REPLY.includes(`"${AIRBNB_AGREE_PHRASE}"`));
+  assert.match(AIRBNB_REQUEST_REPLY, /optional agreement/);
 });
 
 test('owner labels cover every Airbnb exception and hold reason PJ can return', () => {
@@ -210,7 +239,8 @@ test('the owner page sends nothing and refuses an exception on draft text', () =
   const page = read('app/owner/agreements/page.tsx');
   const action = read('app/owner/agreements/actions.ts');
   assert.match(page, /requireKplOwner\('\/owner\/agreements'\)/);
-  assert.equal((action.match(/await requireKplOwner\(PAGE\)/g) ?? []).length, 3);
+  assert.equal((action.match(/await requireKplOwner\(PAGE\)/g) ?? []).length, 4);
+  assert.match(action, /markHouseRulesAgreed\(id, \{\s*rules: \{ key: AIRBNB_HOUSE_RULES\.key/);
   assert.match(action, /exception !== null && AIRBNB_RENTAL_AGREEMENT\.draft\) redirect/);
   assert.doesNotMatch(action + page, /sendMessage|sendEmail|twilio|fetch\(/i);
   assert.match(read('app/owner/_components/OwnerShell.tsx'), /\/owner\/agreements/);
