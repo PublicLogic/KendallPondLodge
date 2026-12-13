@@ -73,7 +73,10 @@ export default async function AgreementPage({ params, searchParams }: {
           </dl>
           <p className="booking-fine">Seal: <code>{agreement.seal_hash}</code></p>
           <p className="booking-fine">The seal covers this exact text, your name, the times above and the record of each step. If anything changed, the seal would no longer match.</p>
-          <div className="agreement-actions"><PrintButton /></div>
+          <div className="agreement-actions">
+            <a className="button button-primary" href={`/book/quote/${token}/agreement/pdf`} rel="noreferrer">Download signed PDF</a>
+            <PrintButton />
+          </div>
         </> : <form action={signAgreement} className="booking-form">
           <input type="hidden" name="token" value={token} />
           <input type="hidden" name="agreement_id" value={agreement.id} />

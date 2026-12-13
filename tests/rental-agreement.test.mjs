@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PjBookingClient, publicError } from '../lib/pj-booking-client.mjs';
-import { RENTAL_AGREEMENT, agreementTemplate, rentalAgreementEnabled } from '../lib/rental-agreement.mjs';
+import { AGREEMENT_LINK, PjBookingClient, publicError } from '../lib/pj-booking-client.mjs';
+import { AIRBNB_EXCEPTION_LABELS, AIRBNB_RENTAL_AGREEMENT, RENTAL_AGREEMENT, agreementHoldLabel, agreementTemplate, rentalAgreementEnabled } from '../lib/rental-agreement.mjs';
 
 const TOKEN = '20000000-0000-4000-8000-000000000002';
 const AGREEMENT = '30000000-0000-4000-8000-000000000003';
@@ -68,4 +68,120 @@ test('guests see plain messages for every agreement refusal', () => {
   for (const code of ['agreement_required', 'agreement_changed', 'consent_required', 'intent_required', 'name_required', 'agreement_draft']) {
     assert.notEqual(publicError(code), publicError('unknown_code'), code);
   }
+});
+
+const LINK = `${AGREEMENT}.${'A'.repeat(43)}`;
+const DELIVERY = '40000000-0000-4000-8000-000000000004';
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('Airbnb and owner agreement calls stay on the closed route map, link token in the body only', async () => {
+  const { seen, client } = fakeClient();
+  await client.agreementPdf(TOKEN);
+  await client.openAgreementLink(LINK);
+  await client.signAgreementLink(LINK, { agreement_id: AGREEMENT, body_sha256: HASH, consent: true, intent: true, signer_name: 'Pat Guest' });
+  await client.agreementLinkPdf(LINK);
+  await client.outstandingAgreements();
+  await client.agreementRecord(AGREEMENT);
+  await client.markAgreementMessageSent(DELIVERY);
+  await client.airbnbAgreementPolicy();
+  await client.publishAirbnbAgreementPolicy({ template: agreementTemplate(AIRBNB_RENTAL_AGREEMENT), airbnb_exception: 'optional_amenity', exception_basis: 'Hot tub only', amenity: 'hot tub', listing_disclosed: true });
+  await client.retireAirbnbAgreementPolicy();
+  assert.deepEqual(seen.map(s => [s.method, new URL(s.url).pathname.replace('/api/stayos/booking', '')]), [
+    ['POST', '/agreements/pdf'],
+    ['POST', '/agreements/link/open'],
+    ['POST', '/agreements/link/sign'],
+    ['POST', '/agreements/link/pdf'],
+    ['GET', '/agreements/outstanding'],
+    ['GET', `/agreements/${AGREEMENT}/proof`],
+    ['POST', `/agreements/deliveries/${DELIVERY}/sent`],
+    ['GET', '/agreements/airbnb/policy'],
+    ['POST', '/agreements/airbnb/policy'],
+    ['POST', '/agreements/airbnb/policy/retire'],
+  ]);
+  assert.ok(seen.every(s => !s.url.includes(LINK) && !s.url.includes(TOKEN)));
+  assert.equal(seen[1].body.link_token, LINK);
+  assert.equal(seen[8].body.airbnb_exception, 'optional_amenity');
+  assert.equal(seen[8].body.listing_disclosed, true);
+  assert.ok(seen.filter(s => s.method === 'POST').every(s => s.csrf === 'true'));
+  // Nothing on the map can send, delete or move money.
+  for (const path of ['/agreements/deliveries/send', '/agreements/airbnb/send', `/agreements/${AGREEMENT}`, '/agreements/link/../open']) {
+    await assert.rejects(client.request(path, { method: 'POST' }), e => e.code === 'invalid_route', path);
+  }
+  await assert.rejects(client.request('/agreements/outstanding', { method: 'POST' }), e => e.code === 'invalid_route');
+});
+
+test('a malformed Airbnb link never reaches PJ', async () => {
+  const { seen, client } = fakeClient();
+  for (const bad of ['', AGREEMENT, `${AGREEMENT}.short`, `${AGREEMENT}.${'A'.repeat(42)}!`, `../${LINK}`, null]) {
+    await assert.rejects(client.openAgreementLink(bad), e => e.code === 'not_found');
+    await assert.rejects(client.agreementLinkPdf(bad), e => e.code === 'not_found');
+  }
+  await assert.rejects(client.markAgreementMessageSent('nope'), e => e.code === 'invalid_request');
+  assert.equal(seen.length, 0);
+  assert.match(LINK, AGREEMENT_LINK);
+});
+
+test('the Airbnb agreement points to the Airbnb reservation and stays a draft', () => {
+  const a = AIRBNB_RENTAL_AGREEMENT;
+  assert.equal(a.draft, true);
+  assert.notEqual(a.key, RENTAL_AGREEMENT.key);
+  const text = a.body + a.consent_text;
+  assert.doesNotMatch(text, /quote page/i);
+  assert.match(a.body, /Airbnb reservation/);
+  assert.match(a.body, /cancellation policy on the Airbnb reservation/);
+  assert.doesNotMatch(text, /\bpool\b/i);
+  assert.doesNotMatch(text, /\d+\s+\w+\s+(road|rd|street|st|lane|ln|avenue|ave)\b/i);
+  assert.doesNotMatch(text, /https?:\/\/|@|\(\d{3}\)|\d{3}-\d{4}/);
+  assert.match(a.consent_text, /paper copy/);
+  assert.equal(a.body.split('\n\n').length, RENTAL_AGREEMENT.body.split('\n\n').length);
+  // The direct text is unchanged by the Airbnb version.
+  assert.match(RENTAL_AGREEMENT.body, /quote page/);
+});
+
+test('owner labels cover every Airbnb exception and hold reason PJ can return', () => {
+  assert.deepEqual(Object.keys(AIRBNB_EXCEPTION_LABELS).sort(), ['association_rules', 'long_stay', 'luxe', 'optional_amenity', 'required_by_law']);
+  assert.ok(!Object.hasOwn(AIRBNB_EXCEPTION_LABELS, 'insurance'));
+  for (const code of ['no_airbnb_agreement', 'no_airbnb_exception', 'listing_terms_not_disclosed', 'delivery_off', 'link_secret_missing', 'link_base_missing', 'request_not_sent', 'not_due']) {
+    assert.notEqual(agreementHoldLabel(code), 'Held.', code);
+  }
+  assert.equal(agreementHoldLabel('__proto__'), 'Held.');
+  for (const code of ['link_expired', 'agreement_cancelled', 'link_replaced', 'not_signed', 'not_ready', 'exception_not_allowed', 'basis_required', 'amenity_required']) {
+    assert.notEqual(publicError(code), publicError('unknown_code'), code);
+  }
+});
+
+test('the Airbnb signing page carries only the agreement', () => {
+  const page = read('app/agreement/[token]/page.tsx');
+  const action = read('app/agreement/[token]/actions.ts');
+  assert.match(page, /referrer: 'no-referrer'/);
+  assert.match(page, /robots: \{ index: false/);
+  assert.match(page, /AGREEMENT_LINK\.test\(token\)/);
+  assert.match(page, /rentalAgreementEnabled\(\)/);
+  assert.doesNotMatch(page, /href=\{?["'`]\/(book|stay|rates|explore)|<Link|from 'next\/link'|stripe|checkout|price|deposit|create an account|sign up/i);
+  assert.match(page, /disabled=\{AIRBNB_RENTAL_AGREEMENT\.draft\}/);
+  assert.match(action, /AIRBNB_RENTAL_AGREEMENT\.draft\) redirect/);
+  const shell = read('app/_components/ExperienceShell.tsx');
+  assert.match(shell, /pathname\.startsWith\("\/agreement\/"\)/);
+  assert.ok(shell.indexOf('startsWith("/agreement/")') < shell.indexOf('<PublicHeader'));
+});
+
+test('signed copies download as PDFs that are never cached or indexed', () => {
+  const helper = read('lib/agreement-pdf-response.ts');
+  for (const header of ["'Cache-Control': 'private, no-store'", "'X-Robots-Tag'", "'Referrer-Policy': 'no-referrer'", "'Content-Type': 'application/pdf'"]) {
+    assert.ok(helper.includes(header), header);
+  }
+  assert.match(helper, /%PDF-/);
+  assert.match(read('app/agreement/[token]/pdf/route.ts'), /AGREEMENT_LINK\.test\(token\)/);
+  assert.match(read('app/book/quote/[token]/agreement/pdf/route.ts'), /UUID\.test\(token\)/);
+  assert.match(read('app/book/quote/[token]/agreement/page.tsx'), /agreement\/pdf/);
+});
+
+test('the owner page sends nothing and refuses an exception on draft text', () => {
+  const page = read('app/owner/agreements/page.tsx');
+  const action = read('app/owner/agreements/actions.ts');
+  assert.match(page, /requireKplOwner\('\/owner\/agreements'\)/);
+  assert.equal((action.match(/await requireKplOwner\(PAGE\)/g) ?? []).length, 3);
+  assert.match(action, /exception !== null && AIRBNB_RENTAL_AGREEMENT\.draft\) redirect/);
+  assert.doesNotMatch(action + page, /sendMessage|sendEmail|twilio|fetch\(/i);
+  assert.match(read('app/owner/_components/OwnerShell.tsx'), /\/owner\/agreements/);
 });

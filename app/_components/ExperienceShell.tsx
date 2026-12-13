@@ -180,6 +180,14 @@ export function ExperienceShell({
   }
 
   /*
+   * An Airbnb guest's signing page carries only the agreement: no site
+   * navigation, booking links or offers, per Airbnb's off-platform rules.
+   */
+  if (pathname.startsWith("/agreement/")) {
+    return <>{children}</>;
+  }
+
+  /*
    * Both the access gate and authenticated Guidebook own their whole
    * viewport. Never wrap them in the public property website.
    */
