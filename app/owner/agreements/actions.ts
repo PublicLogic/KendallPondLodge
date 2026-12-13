@@ -4,11 +4,13 @@ import { redirect } from 'next/navigation';
 import {
   BookingServiceError,
   markAgreementMessageSent,
+  markHouseRulesAgreed,
   publishAirbnbAgreementPolicy,
   retireAirbnbAgreementPolicy,
 } from '@/lib/booking-db';
 import { UUID } from '@/lib/pj-booking-client.mjs';
 import { requireKplOwner } from '@/lib/require-kpl-owner';
+import { AIRBNB_HOUSE_RULES } from '@/lib/airbnb-house-rules.mjs';
 import { AIRBNB_EXCEPTION_LABELS, AIRBNB_RENTAL_AGREEMENT, agreementTemplate } from '@/lib/rental-agreement.mjs';
 
 const PAGE = '/owner/agreements';
@@ -25,6 +27,25 @@ export async function markMessageSent(form: FormData) {
   let problem = '';
   try { await markAgreementMessageSent(id); } catch (error) { problem = code(error); }
   redirect(problem ? `${PAGE}?error=${encodeURIComponent(problem)}` : `${PAGE}?status=marked_sent`);
+}
+
+/**
+ * The guest replied "I agree to the house rules" in the Airbnb thread. PJ records it against the
+ * reservation with the exact rules text; nothing is sent from here.
+ */
+export async function markRulesAgreed(form: FormData) {
+  await requireKplOwner(PAGE);
+  const id = String(form.get('reservation_id') ?? '');
+  if (!UUID.test(id)) redirect(`${PAGE}?error=invalid_request`);
+  const on = String(form.get('acknowledged_on') ?? '');
+  let problem = '';
+  try {
+    await markHouseRulesAgreed(id, {
+      rules: { key: AIRBNB_HOUSE_RULES.key, version: AIRBNB_HOUSE_RULES.version, text: AIRBNB_HOUSE_RULES.text },
+      acknowledged_on: /^\d{4}-\d{2}-\d{2}$/.test(on) ? on : null,
+    });
+  } catch (error) { problem = code(error); }
+  redirect(problem ? `${PAGE}?error=${encodeURIComponent(problem)}` : `${PAGE}?status=rules_agreed`);
 }
 
 /**
