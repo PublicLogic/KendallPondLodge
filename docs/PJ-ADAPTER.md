@@ -19,6 +19,10 @@ Booking routes below are appended to `KPL_STORE_URL`, whose path is `/api/stayos
 | Release unpaid hold | POST `/booking-requests/{id}/release` | `{ok}` after applicable safety checks. |
 | Attention | GET `/booking-requests/attention` | Scoped reconciliation/attention data. |
 | Record completed correction | POST `/booking-requests/{id}/reconciliation/resolve` with `{note}` | Correction record; no refund or cancellation execution. |
+| Open rental agreement | POST `/agreements/open` with `{quote_token, template}` | Agreement; PJ fixes the text with a SHA-256. See `docs/rental-agreement.md`. |
+| Read rental agreement | POST `/agreements/lookup` with `{quote_token}` | `{required_for_checkout, agreement}`; null when never opened. |
+| Sign rental agreement | POST `/agreements/sign` | Signed, sealed agreement. Consent, intent, typed name and the text's SHA-256 are required. |
+| Agreement proof | GET `/booking-requests/{id}/agreements` | Hash-chained events with chain and seal re-verified. |
 
 The same client also reads `/api/stayos/content/status` and explicitly registers a calendar at `/api/stayos/content/calendar-source`. Those are content routes, not suffixes under the booking base.
 

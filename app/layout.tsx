@@ -9,6 +9,7 @@ import "./booking.css";
 import "./a-plus.css";
 import "./showcase.css";
 import "./guest-ready.css";
+import "./site-frame.css";
 
 const plexSans = localFont({
   variable: "--font-sans",

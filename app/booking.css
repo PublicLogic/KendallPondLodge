@@ -825,3 +825,14 @@
 .booking-quote > .booking-brand img { width:42px !important; height:auto !important; }
 .booking-quote .booking-grid { gap:clamp(1rem,3vw,2rem); }
 .booking-quote .booking-panel h2 { font-size:1.45rem; }
+
+/* Rental agreement */
+.agreement-grid { align-items: start; }
+.agreement-text p { line-height: 1.65; margin: 0 0 1rem; }
+.agreement-page code { font-size: .78rem; overflow-wrap: anywhere; }
+.agreement-sign .booking-form button[disabled] { opacity: .55; cursor: not-allowed; }
+@media print {
+  .experience-header, .experience-footer, .agreement-actions, .skip-link { display: none !important; }
+  .agreement-page .booking-grid { display: block; }
+  .agreement-page .booking-panel { box-shadow: none; border: 1px solid #999; break-inside: avoid-page; }
+}
