@@ -12,9 +12,6 @@ export function MusicControls({ state, volume }: { state: string; volume: number
         <button className="button button-primary" name="command" value="start" formNoValidate disabled={pending || !available}>
           Play Lodge mix
         </button>
-        {state === 'playing' && (
-          <button className="button button-secondary" name="command" value="pause" formNoValidate disabled={pending}>Pause</button>
-        )}
         {state === 'paused' && (
           <button className="button button-secondary" name="command" value="play" formNoValidate disabled={pending}>Resume</button>
         )}

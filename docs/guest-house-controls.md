@@ -63,3 +63,9 @@ Before a stay, verify anonymous requests cannot retrieve Wi-Fi or invoke control
 - [Apple AirPlay](https://support.apple.com/en-us/105068) and [Google Cast](https://support.google.com/chromecast/answer/6109286): compatible receivers and shared network. Cast guest mode is discontinued.
 - [Home Assistant remote access](https://www.home-assistant.io/docs/configuration/remote/) and [trust model](https://contributors.home-assistant.io/security/how-it-works/): protected transport and trusted-user assumptions.
 - [Media player](https://www.home-assistant.io/integrations/media_player/) and [climate](https://www.home-assistant.io/integrations/climate/): actions and state reporting.
+
+### Reservation-scoped indoor pause
+
+The guest’s PJ stay link opens `/stay#stay=…`. The page removes the fragment, exchanges it with the property’s PJ service and keeps the verified token in an HTTP-only cookie until the existing stay access expires. The guestbook speaker panel uses the same action when the guest has opened that link. A shared guidebook code alone supplies no pause permission.
+
+**Pause inside** sends one bounded request to the existing PJ property service using `KPL_STORE_URL` and `KPL_STORE_KEY` on the server. The Lodge never chooses the provider target. The legacy direct-speaker pause path is disabled. Existing instructions for playing personal audio remain available. If PJ cannot return a result, use **Check this request** to recover the original receipt. A reported uncertainty goes to the Lodge host. A crew member still needs to verify actual room coverage before a host enables this action.

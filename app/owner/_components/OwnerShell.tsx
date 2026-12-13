@@ -8,6 +8,7 @@ const links = [
   {href:"/owner",label:"Today"},
   {href:"/owner/bookings",label:"Bookings"},
   {href:"/owner/availability",label:"Availability"},
+  {href:"/owner/agreements",label:"Agreements"},
   {href:"/owner/settings",label:"Settings"},
 ];
 

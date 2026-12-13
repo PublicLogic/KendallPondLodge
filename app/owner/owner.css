@@ -21,7 +21,7 @@
 @media(max-width:800px){
 .kpl-owner-body{display:block}.kpl-owner-side{display:none}
 .kpl-owner-content{padding:1rem 1rem calc(100px + env(safe-area-inset-bottom))}
-.kpl-owner-mobile{position:fixed;z-index:190;bottom:calc(.65rem + env(safe-area-inset-bottom));left:.7rem;right:.7rem;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.2rem;padding:.3rem;border:1px solid var(--owner-line);border-radius:15px;background:rgba(255,255,255,.96);box-shadow:0 12px 35px rgba(25,54,74,.15);backdrop-filter:blur(18px)}
+.kpl-owner-mobile{position:fixed;z-index:190;bottom:calc(.65rem + env(safe-area-inset-bottom));left:.7rem;right:.7rem;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.2rem;padding:.3rem;border:1px solid var(--owner-line);border-radius:15px;background:rgba(255,255,255,.96);box-shadow:0 12px 35px rgba(25,54,74,.15);backdrop-filter:blur(18px)}
 .kpl-owner-mobile a{display:grid;min-height:48px;place-items:center;padding:.3rem .1rem;border-radius:10px;color:#596d76;font-size:.73rem;font-weight:650;text-decoration:none}
 .kpl-owner-mobile a[aria-current=page]{background:#eaf2ed;color:#205f43}
 .kpl-owner-content .booking-grid,.kpl-owner-content .booking-fields{grid-template-columns:1fr}

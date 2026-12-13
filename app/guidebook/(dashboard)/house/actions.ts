@@ -9,6 +9,7 @@ export async function controlGuestHome(_previous: string, form: FormData): Promi
   const device = form.get('device');
   const command = form.get('command');
   if (!['speaker', 'tv', 'climate'].includes(String(device)) || typeof command !== 'string') return 'Choose a house control.';
+  if (device === 'speaker' && command === 'pause') return 'Use Pause inside on your personal stay link.';
   if (command === 'refresh') {
     revalidatePath('/guidebook', 'layout');
     return 'Status checked again.';

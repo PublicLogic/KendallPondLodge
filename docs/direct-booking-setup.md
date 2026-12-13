@@ -12,6 +12,7 @@ Use Node 24 and the included npm lockfile. Run `npm ci`, `npm run test:core` and
 | `KPL_STORE_KEY` | Opaque service key bound to the intended workspace/property. Keep it server-side. |
 | `KPL_BOOKING_ORIGIN` | Exact trusted HTTPS origin for Stripe return links. Use the current Preview origin for rehearsal and the public Lodge origin for production. |
 | `KPL_DIRECT_BOOKING_ENABLED` | Exact `true` opens requests once service configuration is valid. It does not prove calendar, payment or messaging readiness. |
+| `KPL_RENTAL_AGREEMENT_ENABLED` | Exact `true` shows the rental agreement on quote pages. Leave unset until the owners approve the text in `lib/rental-agreement.mjs` and set `draft: false`. PJ's `STAYOS_AGREEMENT_REQUIRED_SCOPES` separately decides whether a signature is needed before the deposit. |
 | `KPL_AIRBNB_ICAL_URL` | Private export for fresh owner checks and explicit registration with PJ. Never expose or log it. |
 | `STRIPE_SECRET_KEY` | Key for the intended Stripe account/mode. Rehearsal requires a verified test key. |
 | `STRIPE_WEBHOOK_SECRET` | Matching secret for this environment’s `/api/stripe/webhook` endpoint. |
