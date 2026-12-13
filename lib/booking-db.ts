@@ -61,3 +61,21 @@ export type BookingMessagingStatus = {
 export async function bookingMessageStatus():Promise<BookingMessagingStatus>{
  return bookingClient().messageStatus() as Promise<BookingMessagingStatus>;
 }
+
+export type RentalAgreement = {
+ id:string; booking_request_id:string; template_key:string; template_version:string;
+ title:string; body:string; body_sha256:string; consent_text:string;
+ status:'issued'|'signed'|'superseded';
+ guest_name:string; guest_email:string; check_in:string; check_out:string; guests:number;
+ signer_name:string|null; consent_at:string|null; signed_at:string|null; seal_hash:string|null;
+ chain:{valid:boolean;length:number;head:string|null};
+};
+export async function openRentalAgreement(token:string, template:{key:string;version:string;title:string;body:string;consent_text:string}):Promise<RentalAgreement>{
+ return bookingClient().openAgreement(token, template) as Promise<RentalAgreement>;
+}
+export async function findRentalAgreement(token:string):Promise<{required_for_checkout:boolean;agreement:RentalAgreement|null}|null>{
+ return bookingClient().agreement(token) as Promise<{required_for_checkout:boolean;agreement:RentalAgreement|null}|null>;
+}
+export async function signRentalAgreement(token:string, signature:{agreement_id:string;body_sha256:string;consent:boolean;intent:boolean;signer_name:string;client?:{ip?:string;user_agent?:string}}):Promise<RentalAgreement>{
+ return bookingClient().signAgreement(token, signature) as Promise<RentalAgreement>;
+}

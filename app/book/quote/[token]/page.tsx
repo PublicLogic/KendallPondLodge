@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { directBookingEnabled, paymentConfigured, findQuote, usd, hostContactHref, publicError } from '@/lib/booking-db';
+import { directBookingEnabled, paymentConfigured, findQuote, findRentalAgreement, usd, hostContactHref, publicError, type RentalAgreement } from '@/lib/booking-db';
+import { rentalAgreementEnabled } from '@/lib/rental-agreement.mjs';
 import { stayNights, quoteHasPaymentWindow } from '@/lib/booking.mjs';
 import { offerForGuest, publicBookingState } from '@/lib/kpl-booking-core.mjs';
 import { PaymentStatusRefresh } from './PaymentStatusRefresh';
@@ -30,6 +31,17 @@ export default async function QuotePage({ params, searchParams }: {
   const total = quote.total_cents ?? 0;
   const deposit = quote.deposit_cents ?? 0;
   const price = guestPriceBreakdown(quote, nights);
+  let agreement: RentalAgreement | null = null;
+  let agreementRequired = false;
+  if (rentalAgreementEnabled()) {
+    try {
+      const found = await findRentalAgreement(token);
+      agreement = found?.agreement ?? null;
+      agreementRequired = found?.required_for_checkout === true;
+    } catch { /* The quote still shows; signing waits until the agreement service answers. */ }
+  }
+  const agreementSigned = agreement?.status === 'signed';
+  const signedOn = agreement?.signed_at ? new Date(agreement.signed_at).toLocaleDateString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium' }) : '';
   const version = open && state === 'quote' && price.matches_total && deposit > 0 && deposit <= total &&
     quote.cancellation_terms?.trim() && quote.balance_terms?.trim() ? offerForGuest(quote).version : undefined;
   return <main id="main-content" className="content-section booking-page booking-quote">
@@ -99,8 +111,14 @@ export default async function QuotePage({ params, searchParams }: {
         <h3>Cancellation and refunds</h3><p className="booking-terms">{quote.cancellation_terms}</p>
         <h3>Remaining balance</h3><p className="booking-terms">{quote.balance_terms}</p>
         <h3>Stay rules</h3><p>{STAY_RULES}</p>
+        {rentalAgreementEnabled() && ['quote', 'confirmed'].includes(state) && <>
+          <h3>Rental agreement</h3>
+          <p>{agreementSigned
+            ? <>Signed on {signedOn}. <Link href={`/book/quote/${token}/agreement`}>View your signed copy</Link></>
+            : <><Link href={`/book/quote/${token}/agreement`}>Read and sign the rental agreement</Link>{agreementRequired ? ' before you reserve.' : '.'}</>}</p>
+        </>}
         {state === 'quote' && quote.quote_expires && <p>Reserve by {new Date(quote.quote_expires).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' })} ET.</p>}
-        {price.matches_total && open && directBookingEnabled() && paymentConfigured() && state === 'quote' && <form action={payDeposit} className="booking-form">
+        {price.matches_total && open && directBookingEnabled() && paymentConfigured() && (!agreementRequired || agreementSigned) && state === 'quote' && <form action={payDeposit} className="booking-form">
           <input type="hidden" name="token" value={token} />
           {version && <input type="hidden" name="price_version" value={version} />}
           <label className="booking-check"><input type="checkbox" name="accepted" value="yes" required /> I agree to the price, payment terms, cancellation policy, and house rules.</label>

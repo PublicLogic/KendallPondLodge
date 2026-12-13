@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 };
 export default function StayPage() {
   return (
-    <main style={{ maxWidth: '42rem', margin: '3rem auto', padding: '1.5rem' }}>
-      <p>Kendall Pond Lodge</p>
+    <main id="main-content" className="content-section booking-page stay-page">
+      <p className="eyebrow">The Lodge at Kendall Pond</p>
       <h1>Your stay</h1>
       <StayControl readLink />
       <Link href="/guidebook">Open the Lodge guidebook</Link>
