@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { bookingConfigured, outstandingAgreements, publicError, type OutstandingAgreements, type OutstandingAgreement } from '@/lib/booking-db';
 import { requireKplOwner } from '@/lib/require-kpl-owner';
-import { AIRBNB_EXCEPTION_LABELS, AIRBNB_RENTAL_AGREEMENT, agreementHoldLabel, rentalAgreementEnabled } from '@/lib/rental-agreement.mjs';
+import { AIRBNB_EXCEPTION_LABELS, AIRBNB_POLICY_DEFAULTS, AIRBNB_RENTAL_AGREEMENT, agreementHoldLabel, rentalAgreementEnabled } from '@/lib/rental-agreement.mjs';
 import { markMessageSent, retireAirbnbPolicy, saveAirbnbPolicy } from './actions';
 
 export const metadata: Metadata = { title: 'Agreements', robots: { index: false, follow: false } };
@@ -120,16 +120,16 @@ export default async function AgreementsPage({ searchParams }: { searchParams: P
         {policy.listing_disclosed_at ? ` Marked as added to the listing ${when(policy.listing_disclosed_at)}.` : ' Not marked as added to the listing.'}</p>}
       <form action={saveAirbnbPolicy} className="booking-form">
         <label>Which Airbnb exception applies
-          <select name="airbnb_exception" defaultValue={policy?.airbnb_exception ?? ''}>
+          <select name="airbnb_exception" defaultValue={policy ? policy.airbnb_exception ?? '' : AIRBNB_POLICY_DEFAULTS.airbnb_exception}>
             <option value="">None yet (records only, nothing goes out)</option>
             {Object.entries(AIRBNB_EXCEPTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
         <label>Why it applies (the law, rule or amenity, in a sentence)
-          <textarea name="exception_basis" rows={2} maxLength={500} defaultValue={policy?.exception_basis ?? ''} />
+          <textarea name="exception_basis" rows={2} maxLength={500} defaultValue={policy ? policy.exception_basis ?? '' : AIRBNB_POLICY_DEFAULTS.exception_basis} />
         </label>
         <label>Optional amenity it covers, if that is the exception
-          <input name="amenity" type="text" maxLength={80} defaultValue={policy?.amenity ?? ''} />
+          <input name="amenity" type="text" maxLength={80} defaultValue={policy ? policy.amenity ?? '' : AIRBNB_POLICY_DEFAULTS.amenity} />
         </label>
         <label>Shortest stay it covers, for the 28-night exception
           <input name="min_nights" type="number" min={28} max={365} defaultValue={policy?.min_nights ?? ''} />

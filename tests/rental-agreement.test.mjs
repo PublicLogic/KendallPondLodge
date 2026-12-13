@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AGREEMENT_LINK, PjBookingClient, publicError } from '../lib/pj-booking-client.mjs';
-import { AIRBNB_EXCEPTION_LABELS, AIRBNB_RENTAL_AGREEMENT, RENTAL_AGREEMENT, agreementHoldLabel, agreementTemplate, rentalAgreementEnabled } from '../lib/rental-agreement.mjs';
+import { AIRBNB_EXCEPTION_LABELS, AIRBNB_POLICY_DEFAULTS, AIRBNB_RENTAL_AGREEMENT, RENTAL_AGREEMENT, agreementHoldLabel, agreementTemplate, rentalAgreementEnabled } from '../lib/rental-agreement.mjs';
 
 const TOKEN = '20000000-0000-4000-8000-000000000002';
 const AGREEMENT = '30000000-0000-4000-8000-000000000003';
@@ -63,8 +63,8 @@ test('the draft agreement stays off, unsignable and free of private or wrong det
   assert.match(action, /RENTAL_AGREEMENT\.draft\) redirect/);
 });
 
-test('the owner\'s wording fills every clause in both agreements, and both stay on hold', () => {
-  for (const agreement of [RENTAL_AGREEMENT, AIRBNB_RENTAL_AGREEMENT]) {
+test('the owner\'s wording fills every clause in the direct agreement, and it stays on hold', () => {
+  for (const agreement of [RENTAL_AGREEMENT]) {
     assert.equal(agreement.version, '2026-12-13-draft-3');
     assert.equal(agreement.draft, true);
     assert.doesNotMatch(agreement.body, /PLACEHOLDER/);
@@ -142,19 +142,28 @@ test('a malformed Airbnb link never reaches PJ', async () => {
   assert.match(LINK, AGREEMENT_LINK);
 });
 
-test('the Airbnb agreement points to the Airbnb reservation and stays a draft', () => {
+test('the Airbnb agreement covers the hot tub only, as an optional amenity, and stays a draft', () => {
   const a = AIRBNB_RENTAL_AGREEMENT;
   assert.equal(a.draft, true);
+  assert.equal(a.version, '2026-12-13-draft-4');
   assert.notEqual(a.key, RENTAL_AGREEMENT.key);
   const text = a.body + a.consent_text;
   assert.doesNotMatch(text, /quote page/i);
+  assert.doesNotMatch(text, /PLACEHOLDER/);
+  assert.match(a.body, /covers use of the hot tub only\. The hot tub is an optional amenity\. The stay does not depend on signing this agreement/);
   assert.match(a.body, /Airbnb reservation/);
-  assert.match(a.body, /cancellation policy on the Airbnb reservation/);
+  assert.match(a.body, /PublicLogic LLC, a Massachusetts limited liability company doing business as Kendall Pond Lodge/);
+  assert.match(a.body, /Children under five may not use the hot tub\./);
+  assert.match(a.body, /Guests must secure the hot tub cover after each use\./);
+  assert.match(a.body, /courts in Worcester County, Massachusetts\./);
+  // Nothing about the rest of the stay: no visitor, pet, removal, pond or dock terms.
+  assert.doesNotMatch(a.body.replaceAll('Kendall Pond', ''), /pond|dock|visitors|parties|remaining nights|security deposit/i);
+  assert.deepEqual({ ...AIRBNB_POLICY_DEFAULTS, exception_basis: undefined }, { airbnb_exception: 'optional_amenity', amenity: 'hot tub', exception_basis: undefined });
+  assert.ok(Object.hasOwn(AIRBNB_EXCEPTION_LABELS, AIRBNB_POLICY_DEFAULTS.airbnb_exception));
   assert.doesNotMatch(text, /\bpool\b/i);
   assert.doesNotMatch(text, /\d+\s+\w+\s+(road|rd|street|st|lane|ln|avenue|ave)\b/i);
   assert.doesNotMatch(text, /https?:\/\/|@|\(\d{3}\)|\d{3}-\d{4}/);
   assert.match(a.consent_text, /paper copy/);
-  assert.equal(a.body.split('\n\n').length, RENTAL_AGREEMENT.body.split('\n\n').length);
   // The direct text is unchanged by the Airbnb version.
   assert.match(RENTAL_AGREEMENT.body, /quote page/);
 });

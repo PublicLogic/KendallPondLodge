@@ -53,8 +53,11 @@ While it is a draft, the owner page refuses to record an exception with it.
 1. The owners edit `lib/rental-agreement.mjs`: replace every
    `[PLACEHOLDER: …]` in both agreements, set `draft: false`, and bump
    `version`. The text is not legal advice; have it reviewed.
-   As of `2026-12-13-draft-3`, every clause carries the owners' wording and
-   no placeholder is left. It stays `draft: true` until insurance and legal
+   As of `2026-12-13-draft-3`, every clause of the direct agreement carries
+   the owners' wording and no placeholder is left. The Airbnb agreement
+   (`2026-12-13-draft-4`) covers the hot tub only, under Airbnb's
+   optional-amenity exception, and the owner page starts its Airbnb form
+   with that choice. Both stay `draft: true` until insurance and legal
    review are done.
 2. Merge. The merge is the owners' approval of that version.
 3. Set `KPL_RENTAL_AGREEMENT_ENABLED=true`. Quote pages show a link to the
