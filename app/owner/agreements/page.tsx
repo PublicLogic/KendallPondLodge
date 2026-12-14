@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { bookingConfigured, outstandingAgreements, publicError, type HouseRulesView, type OutstandingAgreements, type OutstandingAgreement } from '@/lib/booking-db';
 import { requireKplOwner } from '@/lib/require-kpl-owner';
 import { AIRBNB_EXCEPTION_LABELS, AIRBNB_POLICY_DEFAULTS, AIRBNB_RENTAL_AGREEMENT, agreementHoldLabel, rentalAgreementEnabled } from '@/lib/rental-agreement.mjs';
-import { AIRBNB_AGREE_PHRASE, AIRBNB_HOUSE_RULES, AIRBNB_REQUEST_REPLY } from '@/lib/airbnb-house-rules.mjs';
+import { AIRBNB_HOUSE_RULES } from '@/lib/airbnb-house-rules.mjs';
 import { markMessageSent, markRulesAgreed, retireAirbnbPolicy, saveAirbnbPolicy } from './actions';
 
 export const metadata: Metadata = { title: 'Agreements', robots: { index: false, follow: false } };
@@ -61,17 +61,14 @@ function HouseRules({ view }: { view: HouseRulesView | undefined }) {
       <strong>{view ? `${view.counts.agreed} of ${view.counts.upcoming} agreed` : 'Not connected'}</strong>
     </div>
     <p className="owner-card-lead">
-      Every Airbnb guest agrees to these rules in Airbnb. With Instant Book off, reply to each booking request with the message below,
-      accept once the guest answers “{AIRBNB_AGREE_PHRASE}”, then mark it here. PuddleJumper keeps the record with this exact text.
+      Paste these into the listing’s Additional rules, so every Airbnb guest agrees to them when they book. Nothing changes in
+      Airbnb’s booking flow. The same rules are in the form guests sign after booking, so marking a reservation here is optional,
+      for a guest who agreed in Airbnb messages instead. PuddleJumper keeps that record with this exact text.
       {AIRBNB_HOUSE_RULES.draft ? ' Draft text: paste it into the listing only after your review.' : ''}
     </p>
     <details>
       <summary>Text for the listing’s Additional rules ({AIRBNB_HOUSE_RULES.version})</summary>
       <textarea readOnly rows={14} defaultValue={AIRBNB_HOUSE_RULES.text} aria-label="House rules text for the Airbnb listing" />
-    </details>
-    <details>
-      <summary>Reply to a booking request, before you accept</summary>
-      <textarea readOnly rows={5} defaultValue={AIRBNB_REQUEST_REPLY} aria-label="Reply to a booking request" />
     </details>
     {view && view.reservations.length > 0 && <ul className="owner-agreement-list">
       {view.reservations.map(r => <li key={r.reservation_id} className="owner-control-card">
