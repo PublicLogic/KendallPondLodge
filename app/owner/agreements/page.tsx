@@ -8,7 +8,7 @@ import { markMessageSent, markRulesAgreed, retireAirbnbPolicy, saveAirbnbPolicy 
 export const metadata: Metadata = { title: 'Agreements', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
-const KIND: Record<string, string> = { request: 'First request', reminder_1: 'Reminder, 3 days out', reminder_2: 'Reminder, day before' };
+const KIND: Record<string, string> = { request: 'Signing request', checkin: 'Check-in note with the signed copy', reminder_1: 'Reminder, 3 days out', reminder_2: 'Reminder, day before' };
 const STATUS: Record<string, string> = {
   policy_saved: 'Airbnb agreement saved.',
   policy_retired: 'Airbnb agreements stopped. Unsigned ones were cancelled.',

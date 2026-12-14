@@ -100,7 +100,7 @@ export async function airbnbAgreementPdf(linkToken:string):Promise<AgreementPdf>
 }
 
 export type AgreementDelivery = {
- id:string; kind:'request'|'reminder_1'|'reminder_2'; status:'held'|'ready'|'sent'|'cancelled';
+ id:string; kind:'request'|'reminder_1'|'reminder_2'|'checkin'; status:'held'|'ready'|'sent'|'cancelled';
  hold_reason:string|null; due_at:string; sent_at:string|null; cancel_reason:string|null; message:string|null;
 };
 export type OutstandingAgreement = {
