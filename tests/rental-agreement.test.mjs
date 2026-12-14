@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AGREEMENT_LINK, PjBookingClient, publicError } from '../lib/pj-booking-client.mjs';
-import { AIRBNB_AGREE_PHRASE, AIRBNB_HOUSE_RULES, AIRBNB_REQUEST_REPLY } from '../lib/airbnb-house-rules.mjs';
+import { AIRBNB_HOUSE_RULES } from '../lib/airbnb-house-rules.mjs';
 import { AIRBNB_EXCEPTION_LABELS, AIRBNB_POLICY_DEFAULTS, AIRBNB_RENTAL_AGREEMENT, RENTAL_AGREEMENT, agreementHoldLabel, agreementTemplate, rentalAgreementEnabled } from '../lib/rental-agreement.mjs';
 
 const TOKEN = '20000000-0000-4000-8000-000000000002';
@@ -148,28 +148,37 @@ test('a malformed Airbnb link never reaches PJ', async () => {
   assert.match(LINK, AGREEMENT_LINK);
 });
 
-test('the Airbnb agreement covers the hot tub, dock and pond as optional amenities, adopted Dec 13', () => {
+test('the Airbnb form holds the house rules for guests and visitors, and signing only unlocks the hot tub, dock and pond', () => {
   const a = AIRBNB_RENTAL_AGREEMENT;
   assert.equal(a.draft, false);
-  assert.equal(a.version, '2026-12-13-airbnb');
+  assert.equal(a.version, '2026-12-14-airbnb');
+  assert.match(a.title, /^House rules and waterfront agreement/);
   assert.notEqual(a.key, RENTAL_AGREEMENT.key);
   const text = a.body + a.consent_text;
   assert.doesNotMatch(text, /quote page/i);
   assert.doesNotMatch(text, /PLACEHOLDER/);
-  assert.match(a.body, /covers use of the hot tub, the dock, and swimming or other water activities in the pond from the property\. These are optional amenities\. The stay does not depend on signing this agreement/);
+  // Optional amenity: the stay never depends on signing, and the rules apply through Airbnb either way.
+  assert.match(a.body, /The hot tub, the dock and the pond are optional amenities\. The stay does not depend on signing this agreement/);
+  assert.match(a.body, /same ones in the Airbnb listing, and they apply to the stay whether or not this agreement is signed/);
   assert.match(a.body, /may use the hot tub, the dock or the pond only after the guest signs\. Until then, no one in the group uses them\./);
   assert.match(a.body, /Airbnb reservation/);
+  // The house rules, for guests and visitors, match the listing's.
+  for (const rule of [/No more than eight people stay overnight/, /Visitors need the host's OK in Airbnb messages first/, /leave by 10 PM/,
+    /No parties or events/, /Quiet hours are 10 PM to 7 AM/, /No smoking or vaping anywhere on the property/, /Up to two pets/, /extra guest fee applies/, /visitors included/, /ask Airbnb to end the stay/]) {
+    assert.match(a.body, rule);
+  }
   assert.match(a.body, /PublicLogic LLC, a Massachusetts limited liability company doing business as Kendall Pond Lodge/);
   assert.match(a.body, /No lifeguard is provided\./);
   assert.match(a.body, /Children under five may not use the hot tub\./);
   assert.match(a.body, /accessing pond ice/);
   assert.match(a.body, /Guests must secure the hot tub cover after each use\./);
   assert.match(a.body, /courts in Worcester County, Massachusetts\./);
-  // Nothing about the rest of the stay: that lives in the listing's house rules.
-  assert.doesNotMatch(a.body, /visitors|parties|remaining nights|security deposit|quiet hours/i);
+  // Airbnb's bookings: no deposit held here, no refund terms of our own.
+  assert.doesNotMatch(a.body, /remaining nights|security deposit/i);
   assert.equal(AIRBNB_POLICY_DEFAULTS.airbnb_exception, 'optional_amenity');
   assert.equal(AIRBNB_POLICY_DEFAULTS.amenity, 'hot tub, the dock or the pond');
   assert.ok(AIRBNB_POLICY_DEFAULTS.amenity.length <= 80);
+  assert.ok(AIRBNB_POLICY_DEFAULTS.exception_basis.length <= 500);
   assert.ok(Object.hasOwn(AIRBNB_EXCEPTION_LABELS, AIRBNB_POLICY_DEFAULTS.airbnb_exception));
   assert.doesNotMatch(text, /\bpool\b/i);
   assert.doesNotMatch(text, /\d+\s+\w+\s+(road|rd|street|st|lane|ln|avenue|ave)\b/i);
@@ -182,19 +191,16 @@ test('the Airbnb agreement covers the hot tub, dock and pond as optional ameniti
 test('the Airbnb house rules carry every rule, the signing condition, and nothing private', () => {
   const r = AIRBNB_HOUSE_RULES;
   assert.equal(r.draft, false);
-  assert.equal(r.version, '2026-12-13');
-  for (const rule of [/No more than eight people stay overnight/, /leave by 10 PM/, /No parties or events/, /Quiet hours are 10 PM to 7 AM/, /No smoking/,
-    /Only pets we approve before arrival, up to two/, /no one in the group uses the hot tub, the dock or the pond until it's signed/,
-    /the stay doesn't depend on it/, /No lifeguard/, /Children under five may not use the hot tub/, /no going onto pond ice/,
-    /within 14 days of checkout and request payment through Airbnb/, /ask Airbnb to end the stay/]) {
+  assert.equal(r.version, '2026-12-14');
+  for (const rule of [/Up to 8 people stay overnight, and everyone staying overnight must be on the reservation/, /leave by 10 PM/, /No parties or events/, /Quiet hours are 10 PM to 7 AM/, /No smoking/,
+    /Up to 2 pets, approved by us before arrival/, /no one in the group uses the hot tub, the dock or the pond until it's signed/,
+    /the stay doesn't depend on it/, /no lifeguard/, /Children under 5 don't use the hot tub/, /no going onto pond ice/,
+    /within 14 days of checkout and request payment through Airbnb/, /extra guest fee applies for every night they stayed/, /ask Airbnb to end the stay/]) {
     assert.match(r.text, rule);
   }
-  const all = r.text + AIRBNB_REQUEST_REPLY;
-  assert.doesNotMatch(all, /https?:\/\/|www\.|@|\(\d{3}\)|\d{3}-\d{4}|\bpool\b|kendallpondlodge/i);
-  assert.doesNotMatch(all, /\d+\s+\w+\s+(road|rd|street|st|lane|ln|avenue|ave)\b/i);
-  // The reply asks for the agreement in Airbnb's own thread and says the hot tub agreement is optional.
-  assert.ok(AIRBNB_REQUEST_REPLY.includes(`"${AIRBNB_AGREE_PHRASE}"`));
-  assert.match(AIRBNB_REQUEST_REPLY, /optional agreement/);
+  assert.match(r.text, /After you book, we send a short form in Airbnb messages/);
+  assert.doesNotMatch(r.text, /https?:\/\/|www\.|@|\(\d{3}\)|\d{3}-\d{4}|\bpool\b|kendallpondlodge/i);
+  assert.doesNotMatch(r.text, /\d+\s+\w+\s+(road|rd|street|st|lane|ln|avenue|ave)\b/i);
 });
 
 test('owner labels cover every Airbnb exception and hold reason PJ can return', () => {
