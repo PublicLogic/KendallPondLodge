@@ -164,7 +164,7 @@ test('the Airbnb form holds the house rules for guests and visitors, and signing
   assert.match(a.body, /Airbnb reservation/);
   // The house rules, for guests and visitors, match the listing's.
   for (const rule of [/No more than eight people stay overnight/, /Visitors need the host's OK in Airbnb messages first/, /leave by 10 PM/,
-    /No parties or events/, /Quiet hours are 10 PM to 7 AM/, /No smoking anywhere on the property/, /up to two/, /visitors included/, /ask Airbnb to end the stay/]) {
+    /No parties or events/, /Quiet hours are 10 PM to 7 AM/, /No smoking or vaping anywhere on the property/, /Up to two pets/, /extra guest fee applies/, /visitors included/, /ask Airbnb to end the stay/]) {
     assert.match(a.body, rule);
   }
   assert.match(a.body, /PublicLogic LLC, a Massachusetts limited liability company doing business as Kendall Pond Lodge/);
@@ -192,10 +192,10 @@ test('the Airbnb house rules carry every rule, the signing condition, and nothin
   const r = AIRBNB_HOUSE_RULES;
   assert.equal(r.draft, false);
   assert.equal(r.version, '2026-12-14');
-  for (const rule of [/No more than eight people stay overnight/, /leave by 10 PM/, /No parties or events/, /Quiet hours are 10 PM to 7 AM/, /No smoking/,
-    /Only pets we approve before arrival, up to two/, /no one in the group uses the hot tub, the dock or the pond until it's signed/,
-    /the stay doesn't depend on it/, /No lifeguard/, /Children under five may not use the hot tub/, /no going onto pond ice/,
-    /within 14 days of checkout and request payment through Airbnb/, /ask Airbnb to end the stay/]) {
+  for (const rule of [/Up to 8 people stay overnight, and everyone staying overnight must be on the reservation/, /leave by 10 PM/, /No parties or events/, /Quiet hours are 10 PM to 7 AM/, /No smoking/,
+    /Up to 2 pets, approved by us before arrival/, /no one in the group uses the hot tub, the dock or the pond until it's signed/,
+    /the stay doesn't depend on it/, /no lifeguard/, /Children under 5 don't use the hot tub/, /no going onto pond ice/,
+    /within 14 days of checkout and request payment through Airbnb/, /extra guest fee applies for every night they stayed/, /ask Airbnb to end the stay/]) {
     assert.match(r.text, rule);
   }
   assert.match(r.text, /After you book, we send a short form in Airbnb messages/);
